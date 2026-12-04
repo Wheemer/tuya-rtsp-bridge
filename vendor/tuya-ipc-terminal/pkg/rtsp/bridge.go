@@ -310,8 +310,8 @@ func (wb *WebRTCBridge) setupPeerConnection(webRTCConfig *tuya.WebRTCConfig) err
 
 			if !wb.isHEVC && wb.resolution == "hd" {
 				_ = wb.cameraClient.SendResolution(0)
-				wb.waiter.Done(nil)
 			}
+			wb.completeRTPConnection()
 		}
 	})
 
@@ -351,6 +351,14 @@ func (wb *WebRTCBridge) setupPeerConnection(webRTCConfig *tuya.WebRTCConfig) err
 	})
 
 	return nil
+}
+
+// H.264 SD is ready on transport connection just like HD. HEVC still
+// waits for the data-channel codec probe before declaring media ready.
+func (wb *WebRTCBridge) completeRTPConnection() {
+	if !wb.isHEVC {
+		wb.waiter.Done(nil)
+	}
 }
 
 func (wb *WebRTCBridge) setupMQTTCameraClient(webRTCConfig *tuya.WebRTCConfig) {
