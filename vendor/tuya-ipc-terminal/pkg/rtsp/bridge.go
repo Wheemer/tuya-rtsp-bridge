@@ -51,6 +51,7 @@ type WebRTCBridge struct {
 	cancel context.CancelFunc
 
 	// RTP forwarding
+	videoGate   *h264ResolutionGate
 	videoTrack  *pion.TrackRemote
 	audioTrack  *pion.TrackRemote
 	backchannel *pion.TrackLocalStaticRTP
@@ -139,6 +140,14 @@ func (wb *WebRTCBridge) Start() error {
 	// Determine stream settings
 	wb.streamType = tuya.GetStreamType(&skill, wb.resolution)
 	wb.isHEVC = tuya.IsHEVC(&skill, wb.streamType)
+	if !wb.isHEVC {
+		for _, video := range skill.Videos {
+			if video.StreamType == wb.streamType {
+				wb.videoGate = newH264ResolutionGate(video.Width, video.Height)
+				break
+			}
+		}
+	}
 
 	core.Logger.Info().Msgf("Stream settings - Resolution: %s, Type: %d, HEVC: %v", wb.resolution, wb.streamType, wb.isHEVC)
 
@@ -490,6 +499,20 @@ func (wb *WebRTCBridge) handleVideoTrack(track *pion.TrackRemote) {
 				continue
 			}
 
+			if gate := wb.videoGate; gate != nil {
+				previousWidth, previousHeight := gate.observedWidth, gate.observedHeight
+				wasReady := gate.ready.Load()
+				allow := gate.accept(packet.Payload)
+				if gate.observedWidth != previousWidth || gate.observedHeight != previousHeight {
+					core.Logger.Info().Msgf("Camera %s H264 resolution %dx%d; requested %dx%d", wb.camera.DeviceName, gate.observedWidth, gate.observedHeight, gate.width, gate.height)
+				}
+				if !allow {
+					continue
+				}
+				if !wasReady && gate.ready.Load() {
+					core.Logger.Debug().Msgf("Camera %s video ready at requested resolution", wb.camera.DeviceName)
+				}
+			}
 			wb.rtpForwarder.ForwardVideoPacket(packet)
 		}
 	}
@@ -518,6 +541,9 @@ func (wb *WebRTCBridge) handleAudioTrack(track *pion.TrackRemote) {
 				continue
 			}
 
+			if wb.videoGate != nil && !wb.videoGate.ready.Load() {
+				continue
+			}
 			wb.rtpForwarder.ForwardAudioPacket(packet)
 		}
 	}

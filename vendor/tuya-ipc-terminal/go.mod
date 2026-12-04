@@ -3,6 +3,7 @@ module tuya-ipc-terminal
 go 1.26.0
 
 require (
+	github.com/bluenviron/mediacommon/v2 v2.10.1
 	github.com/eclipse/paho.mqtt.golang v1.5.1
 	github.com/mattn/go-isatty v0.0.24
 	github.com/mdp/qrterminal v1.0.1
