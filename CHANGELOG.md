@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.8
+
+- Release failed camera sessions even when viewers remain connected, allowing fresh WebRTC signaling after an outage.
+- Reconnect stalled H.264 video after 45 seconds without usable frames, watching the existing transport.
+- Optional external watchdog probes HD only to preserve camera clarity.
+
+
 ## 1.3.7
 
 - Wait for native H.264 codec headers before answering RTSP DESCRIBE, preventing incorrect MSE track proportions on startup. Cache headers before viewer SETUP. Original video passes through unchanged.

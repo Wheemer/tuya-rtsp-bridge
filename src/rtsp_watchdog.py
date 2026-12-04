@@ -66,11 +66,11 @@ def ffmpeg() -> Path | None:
 
 
 def cam_bytes(ff: Path, cam: str) -> int:
-    """Probe SD first (H.264, reliable byte count), fall back to HD."""
+    """Probe only the existing HD stream; SD can change camera-wide clarity."""
     dest = user_data() / "tmp" / f"wd_{cam}.ts"
     dest.parent.mkdir(parents=True, exist_ok=True)
     flags = creationflags()
-    for stream in ("sd", "hd"):
+    for stream in ("hd",):
         if dest.exists():
             dest.unlink()
         try:

@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	pion "github.com/pion/webrtc/v4"
@@ -51,6 +52,7 @@ type WebRTCBridge struct {
 	cancel context.CancelFunc
 
 	// RTP forwarding
+	lastVideo   atomic.Int64
 	videoGate   *h264ResolutionGate
 	videoTrack  *pion.TrackRemote
 	audioTrack  *pion.TrackRemote
@@ -176,6 +178,10 @@ func (wb *WebRTCBridge) Start() error {
 	}
 
 	wb.connected = true
+	if !wb.isHEVC {
+		wb.lastVideo.Store(time.Now().UnixNano())
+		go wb.monitorVideo()
+	}
 	core.Logger.Info().Msgf("WebRTC bridge started successfully for camera: %s", wb.camera.DeviceName)
 
 	return nil
@@ -520,6 +526,7 @@ func (wb *WebRTCBridge) handleVideoTrack(track *pion.TrackRemote) {
 					core.Logger.Debug().Msgf("Camera %s video ready at requested resolution", wb.camera.DeviceName)
 				}
 			}
+			wb.lastVideo.Store(time.Now().UnixNano())
 			wb.rtpForwarder.ForwardVideoPacket(packet)
 		}
 	}
@@ -644,5 +651,22 @@ func (wb *WebRTCBridge) handleError(err error) {
 	if wb.OnError != nil {
 		wb.waiter.Done(err)
 		wb.OnError(err)
+	}
+}
+
+// Watch the existing HD transport; never open an extra SD connection.
+func (wb *WebRTCBridge) monitorVideo() {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-wb.ctx.Done():
+			return
+		case now := <-ticker.C:
+			if now.Sub(time.Unix(0, wb.lastVideo.Load())) > 45*time.Second {
+				wb.handleError(errors.New("video transport stalled for 45 seconds"))
+				return
+			}
+		}
 	}
 }

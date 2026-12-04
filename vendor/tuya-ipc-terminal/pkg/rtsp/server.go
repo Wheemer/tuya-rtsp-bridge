@@ -333,18 +333,8 @@ func (s *RTSPServer) getOrCreateStream(camera *storage.CameraInfo, streamResolut
 	stream := NewCameraStream(camera, streamResolution, user, s.storageManager, s)
 
 	stream.webrtcBridge.OnError = func(err error) {
-		if stream.active || stream.connecting {
-			core.Logger.Error().Err(err).Msgf("WebRTC error for camera %s", camera.DeviceName)
-
-			// Only stop if no clients are connected
-			stream.mutex.Lock()
-			clientCount := len(stream.clients)
-			stream.mutex.Unlock()
-
-			if clientCount == 0 {
-				stream.stopStreamInternal()
-			}
-		}
+		// Pion callbacks can run while Start holds its mutex.
+		go stream.fail(err)
 	}
 
 	s.streams[streamId] = stream
@@ -609,4 +599,20 @@ func (cs *CameraStream) scheduleShutdown() {
 
 		cs.shutdownTimer = nil
 	})
+}
+
+// Retrying viewers must not keep a failed camera session marked active forever.
+func (cs *CameraStream) fail(err error) {
+	cs.mutex.Lock()
+	defer cs.mutex.Unlock()
+	if !cs.active && !cs.connecting {
+		return
+	}
+	core.Logger.Warn().Err(err).Msgf("Releasing failed stream for camera: %s", cs.camera.DeviceName)
+	for _, client := range cs.clients {
+		if client.conn != nil {
+			_ = client.conn.Close()
+		}
+	}
+	cs.stopStreamInternal()
 }
