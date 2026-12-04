@@ -288,6 +288,9 @@ func (s *RTSPServer) handleOptions(client *RTSPClient, request *RTSPRequest) {
 func (s *RTSPServer) handleDescribe(client *RTSPClient, request *RTSPRequest) {
 	// Generate SDP for the camera stream
 	sdp := s.generateSDP(client.stream.camera, request.URL, client.stream.resolution)
+	if bridge := client.stream.webrtcBridge; bridge != nil && bridge.rtpForwarder != nil && bridge.rtpForwarder.h264Bootstrap != nil {
+		sdp = strings.Replace(sdp, "a=fmtp:96 packetization-mode=1\r\n", "a=fmtp:96 "+bridge.rtpForwarder.h264Bootstrap.fmtp()+"\r\n", 1)
+	}
 
 	headers := map[string]string{
 		"CSeq":          strconv.Itoa(request.CSeq),
@@ -558,14 +561,14 @@ func (s *RTSPServer) generateSDP(camera *storage.CameraInfo, baseURL string, res
 				// H.264
 				videoSdp += "m=video 0 RTP/AVP 96\r\n"
 				videoSdp += "a=rtpmap:96 H264/90000\r\n"
-				videoSdp += "a=fmtp:96 packetization-mode=1;profile-level-id=42001e\r\n"
+				videoSdp += "a=fmtp:96 packetization-mode=1\r\n"
 			}
 		}
 	} else {
 		// Fallback in case no video stream is found
 		videoSdp += "m=video 0 RTP/AVP 96\r\n"
 		videoSdp += "a=rtpmap:96 H264/90000\r\n"
-		videoSdp += "a=fmtp:96 packetization-mode=1;profile-level-id=42001e\r\n"
+		videoSdp += "a=fmtp:96 packetization-mode=1\r\n"
 	}
 
 	videoSdp += fmt.Sprintf("a=control:%s/video\r\n", baseURL)

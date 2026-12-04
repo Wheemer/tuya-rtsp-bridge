@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6
+
+- Bootstrap new RTSP viewers with the camera's actual H.264 SPS/PPS and a keyframe, without modifying encoded video.
+- Advertise actual codec parameters instead of a hard-coded Baseline profile.
+
 ## 1.3.1 - Wheemer maintenance
 
 - Incorporate upstream authentication PR #4 while retaining fork-owned build sources.

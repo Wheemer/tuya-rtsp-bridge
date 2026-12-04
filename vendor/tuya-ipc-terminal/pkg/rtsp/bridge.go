@@ -141,6 +141,9 @@ func (wb *WebRTCBridge) Start() error {
 	wb.streamType = tuya.GetStreamType(&skill, wb.resolution)
 	wb.isHEVC = tuya.IsHEVC(&skill, wb.streamType)
 	if !wb.isHEVC {
+		wb.rtpForwarder.h264Bootstrap = &h264Bootstrap{}
+	}
+	if !wb.isHEVC {
 		for _, video := range skill.Videos {
 			if video.StreamType == wb.streamType {
 				wb.videoGate = newH264ResolutionGate(video.Width, video.Height)

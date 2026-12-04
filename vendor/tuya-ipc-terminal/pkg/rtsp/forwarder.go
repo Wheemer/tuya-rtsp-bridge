@@ -33,6 +33,7 @@ type RTPForwarder struct {
 	firstAudioPacket bool
 
 	OnBackchannelAudio func(*rtp.Packet)
+	h264Bootstrap      *h264Bootstrap
 }
 
 type RTPClient struct {
@@ -254,6 +255,9 @@ func (rf *RTPForwarder) RemoveClient(sessionID string) {
 			}
 		}
 
+		if rf.h264Bootstrap != nil {
+			rf.h264Bootstrap.forget(client)
+		}
 		delete(rf.clients, sessionID)
 		core.Logger.Trace().Msgf("Removed RTP client %s", sessionID)
 	}
@@ -267,35 +271,38 @@ func (rf *RTPForwarder) ForwardVideoPacket(packet *rtp.Packet) {
 		return
 	}
 
-	// Serialize packet
-	data, err := packet.Marshal()
-	if err != nil {
-		core.Logger.Error().Err(err).Msg("Error marshaling video RTP packet")
-		return
-	}
-
 	// Forward to all clients
 	for sessionID, client := range rf.clients {
 		client.lastActivity = time.Now()
-
-		if client.transportMode == TransportUDP {
-			if client.videoConn != nil {
-				if _, err := client.videoConn.Write(data); err != nil {
-					core.Logger.Error().Err(err).Msgf("Error forwarding video packet to UDP client %s", sessionID)
-				} else if rf.firstVideoPacket {
-					rf.firstVideoPacket = false
-					core.Logger.Trace().Msgf("Successfully sent first video packet to UDP client %s on port %d",
-						sessionID, client.videoRTPPort)
-				}
+		packets := []*rtp.Packet{packet}
+		if rf.h264Bootstrap != nil {
+			packets = rf.h264Bootstrap.packets(client, packet)
+		}
+		for _, outgoing := range packets {
+			data, err := outgoing.Marshal()
+			if err != nil {
+				continue
 			}
-		} else if client.transportMode == TransportTCP {
-			if client.tcpConn != nil {
-				if err := rf.sendInterleavedRTP(client.tcpConn, client.videoRTPChannel, data); err != nil {
-					core.Logger.Error().Err(err).Msgf("Error forwarding video packet to TCP client %s", sessionID)
-				} else if rf.firstVideoPacket {
-					rf.firstVideoPacket = false
-					core.Logger.Trace().Msgf("Successfully sent first video packet to TCP client %s on channel %d",
-						sessionID, client.videoRTPChannel)
+
+			if client.transportMode == TransportUDP {
+				if client.videoConn != nil {
+					if _, err := client.videoConn.Write(data); err != nil {
+						core.Logger.Error().Err(err).Msgf("Error forwarding video packet to UDP client %s", sessionID)
+					} else if rf.firstVideoPacket {
+						rf.firstVideoPacket = false
+						core.Logger.Trace().Msgf("Successfully sent first video packet to UDP client %s on port %d",
+							sessionID, client.videoRTPPort)
+					}
+				}
+			} else if client.transportMode == TransportTCP {
+				if client.tcpConn != nil {
+					if err := rf.sendInterleavedRTP(client.tcpConn, client.videoRTPChannel, data); err != nil {
+						core.Logger.Error().Err(err).Msgf("Error forwarding video packet to TCP client %s", sessionID)
+					} else if rf.firstVideoPacket {
+						rf.firstVideoPacket = false
+						core.Logger.Trace().Msgf("Successfully sent first video packet to TCP client %s on channel %d",
+							sessionID, client.videoRTPChannel)
+					}
 				}
 			}
 		}
@@ -396,6 +403,9 @@ func (rf *RTPForwarder) CleanupInactiveClients(timeout time.Duration) {
 				if client.backchannelRTCPListener != nil {
 					client.backchannelRTCPListener.Close()
 				}
+			}
+			if rf.h264Bootstrap != nil {
+				rf.h264Bootstrap.forget(client)
 			}
 			delete(rf.clients, sessionID)
 			core.Logger.Trace().Msgf("Cleaned up inactive RTP client %s", sessionID)
