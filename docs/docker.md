@@ -12,7 +12,7 @@ Prebuilt multi-arch image (`linux/amd64`, `linux/arm64`): **`ghcr.io/wheemer/tuy
 
 ```bash
 mkdir tuya-rtsp-bridge && cd tuya-rtsp-bridge
-curl -fsSLO https://raw.githubusercontent.com/JuanmanDev/tuya-rtsp-bridge/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Wheemer/tuya-rtsp-bridge/main/docker-compose.yml
 docker compose up -d
 ```
 

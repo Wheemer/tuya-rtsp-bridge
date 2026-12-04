@@ -8,13 +8,13 @@
 [![CI](https://github.com/Wheemer/tuya-rtsp-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/Wheemer/tuya-rtsp-bridge/actions/workflows/ci.yml)
 [![Docker](https://github.com/Wheemer/tuya-rtsp-bridge/actions/workflows/docker.yml/badge.svg)](https://github.com/Wheemer/tuya-rtsp-bridge/pkgs/container/tuya-rtsp-bridge)
 [![Fork of DanEng1982/tuya-rtsp-bridge](https://img.shields.io/badge/fork%20of-DanEng1982%2Ftuya--rtsp--bridge-blue)](https://github.com/DanEng1982/tuya-rtsp-bridge)
-[![GitHub stars](https://img.shields.io/github/stars/JuanmanDev/tuya-rtsp-bridge?style=social)](https://github.com/Wheemer/tuya-rtsp-bridge/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/JuanmanDev/tuya-rtsp-bridge)](https://github.com/Wheemer/tuya-rtsp-bridge/issues)
+[![GitHub stars](https://img.shields.io/github/stars/Wheemer/tuya-rtsp-bridge?style=social)](https://github.com/Wheemer/tuya-rtsp-bridge/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/Wheemer/tuya-rtsp-bridge)](https://github.com/Wheemer/tuya-rtsp-bridge/issues)
 [![English](README.md)](README.md) [![Deutsch](README.de.md)](README.de.md) [![Nederlands](README.nl.md)](README.nl.md) [![Français](README.fr.md)](README.fr.md) [![Español](README.es.md)](README.es.md) [![Português](README.pt.md)](README.pt.md) [![Italiano](README.it.md)](README.it.md) [![Polski](README.pl.md)](README.pl.md) [![Čeština](README.cs.md)](README.cs.md) [![Русский](README.ru.md)](README.ru.md) [![Українська](README.uk.md)](README.uk.md) [![Bahasa Indonesia](README.id.md)](README.id.md) [![简体中文](README.zh.md)](README.zh.md) [![हिन्दी](README.hi.md)](README.hi.md) [![日本語](README.ja.md)](README.ja.md) [![한국어](README.ko.md)](README.ko.md) [![עברית](README.he.md)](README.he.md) [![ייִדיש](README.yi.md)](README.yi.md)
 
 > [!NOTE]
 > **This is a maintained fork** of **[DanEng1982/tuya-rtsp-bridge](https://github.com/DanEng1982/tuya-rtsp-bridge)** by **[@DanEng1982](https://github.com/DanEng1982)**, who created this project — the original design, UI, docs and packaging are theirs.
-> The fork exists because [PR #4](https://github.com/DanEng1982/tuya-rtsp-bridge/pull/4) (email/password login + session auto-renew, fixing the **72-hour stream dropout**) has not been merged upstream.
+> The fork exists because [PR #4](https://github.com/DanEng1982/tuya-rtsp-bridge/pull/4) (email/password login + session auto-renew, intended to recover expired sessions) has not been merged upstream.
 > If upstream becomes active again, these changes are offered back there first.
 
 **Turn any Tuya / Smart Life / iSmartLife camera into a normal RTSP camera** — so Frigate, Agent DVR, go2rtc, Home Assistant, or VLC can use it.
@@ -43,7 +43,7 @@ rtsp://<this-pc>:8554/<CameraName>/hd
 
 Signaling still uses Tuya. When you watch from this PC, video typically stays on the LAN. Full story: [docs/why.md](docs/why.md) · [docs/warum.md](docs/warum.md).
 
-## What’s new in this fork (1.3.0)
+## What’s new in this fork (1.3.1)
 
 - **Email / password login** next to the QR flow (`POST /api/login/password`, Tuya RSA + MD5 password protocol)
 - **Session auto-renew** — re-logs in automatically on `USER_SESSION_LOSS` / `USER_SESSION_INVALID`, so streams no longer die after Tuya’s **72-hour** web session limit
@@ -144,7 +144,7 @@ Logins: `%APPDATA%\TuyaRtspBridge\` (Windows) or `~/.local/share/tuya-rtsp-bridg
 
 ```bash
 mkdir tuya-rtsp-bridge && cd tuya-rtsp-bridge
-curl -fsSLO https://raw.githubusercontent.com/JuanmanDev/tuya-rtsp-bridge/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Wheemer/tuya-rtsp-bridge/main/docker-compose.yml
 docker compose up -d
 ```
 
@@ -154,7 +154,7 @@ or without compose:
 docker run -d --name tuya-rtsp-bridge --restart unless-stopped --network host   -v ./data:/data -v ./config:/config   ghcr.io/wheemer/tuya-rtsp-bridge:latest
 ```
 
-Then open `http://<this-host>:8787`. Tags: `latest` (main), `1.3.0` / `1.3` (releases), `sha-<commit>`. Platforms: `linux/amd64`, `linux/arm64`.
+Then open `http://<this-host>:8787`. Tags: `latest` (main), version tags when released, `sha-<commit>`. Platforms: `linux/amd64`, `linux/arm64`.
 
 ### 2. Log in
 
