@@ -254,3 +254,21 @@ This fork incorporates [upstream PR #4](https://github.com/DanEng1982/tuya-rtsp-
 Install this as a **Home Assistant App** through Settings → Apps → App store → Repositories. It is not a HACS integration (upstream issue #5). The optional active stream-probing watchdog defaults off: it opens extra camera sessions and may disturb cameras that cannot tolerate concurrent viewers. Frigate/go2rtc should share a persistent feed.
 
 Camera discovery and PTZ control do not establish video compatibility. In particular, a camera returning a proprietary AES/KCP SDP instead of RTP audio/video cannot be assumed to work with a standard WebRTC receiver. No firmware reset or camera re-pairing is required for a compatibility test.
+
+
+## H.264 resolution after reconnect (1.3.5)
+
+The bridge checks the H.264 parameter sets against the selected camera stream dimensions and waits for a matching keyframe. Startup frames from the camera's previous clarity setting are withheld instead of being forwarded as HD. This does not upscale SD video.
+
+After upgrading an older installation that already forwarded incorrect parameter sets, restart the consuming go2rtc/NVR once to discard its cached codec information.
+
+Some cameras change their HD stream when a separate native SD connection opens. For those cameras, keep one HD camera connection and derive the detection feed locally in go2rtc:
+
+```yaml
+go2rtc:
+  streams:
+    camera_hd: rtsp://HA_HOST:8554/CAMERA_NAME/hd
+    camera_detection: ffmpeg:camera_hd#video=h264#width=640#height=360#raw=-r 5
+```
+
+Use `camera_hd` for recording and `camera_detection` for detection. Verify the dimensions of newly decoded recordings after restarting both the bridge and the consuming NVR.
