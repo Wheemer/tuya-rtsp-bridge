@@ -192,9 +192,9 @@
             </div>
             <div>
                 <label class="k" for="countryInput">Country Code</label>
-                <input id="countryInput" type="text" value="34" style="width:100%;background:#0e140e;border:1px solid var(--line);min-height:var(--hit);padding:0 10px;color:var(--ink);">
+                <input id="countryInput" type="text" placeholder="Country code" style="width:100%;background:#0e140e;border:1px solid var(--line);min-height:var(--hit);padding:0 10px;color:var(--ink);">
             </div>
-            <label class="sw" style="border:none;min-height:0;padding:0;margin-top:4px;"><input type="checkbox" id="autoRenewCheck" checked><div class="t" style="font-weight:normal;color:var(--dim);">Auto-renew session</div></label>
+            <label class="sw" style="border:none;min-height:0;padding:0;margin-top:4px;"><input type="checkbox" id="autoRenewCheck"><div class="t" style="font-weight:normal;color:var(--dim);">Auto-renew session</div></label>
             <div class="actions" style="margin-top:4px;display:flex;gap:8px;">
                 <button class="pri" id="btnEmailLogin" style="flex:1;">Sign In</button>
                 <button class="ghost" id="btnOutEmail" style="flex:1;display:none;">Sign out</button>
@@ -422,9 +422,9 @@
       const countryCode = $("countryInput").value.trim();
       const autoRenew = $("autoRenewCheck").checked;
       
-      if (!email || !password) {
+      if (!email || !password || !countryCode) {
         $("emailHint").style.display = "block";
-        $("emailHint").textContent = "Email and password required.";
+        $("emailHint").textContent = "Email, password and country code required.";
         return;
       }
       

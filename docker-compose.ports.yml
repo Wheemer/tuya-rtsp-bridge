@@ -7,7 +7,7 @@
 services:
   tuya-rtsp-bridge:
     build: .
-    image: ghcr.io/juanmandev/tuya-rtsp-bridge:latest
+    image: ghcr.io/wheemer/tuya-rtsp-bridge:latest
     container_name: tuya-rtsp-bridge
     restart: unless-stopped
     ports:

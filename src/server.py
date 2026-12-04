@@ -350,7 +350,10 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/login/password":
                 email = body.get("email", "").strip()
                 password = body.get("password", "")
-                country_code = str(body.get("countryCode") or "34")
+                country_code = str(body.get("countryCode") or "").strip()
+                if not country_code.isdigit():
+                    self._json(400, {"error": "A numeric country code is required."})
+                    return
                 auto_renew = bool(body.get("autoRenew"))
                 try:
                     client.login_with_password(email, password, country_code, auto_renew)

@@ -3,6 +3,8 @@
 package webrtc
 
 import (
+	"errors"
+	"strings"
 	"tuya-ipc-terminal/pkg/utils"
 
 	"github.com/pion/sdp/v3"
@@ -51,7 +53,18 @@ func CreateOffer(pc *pion.PeerConnection, medias []*utils.Media) (string, error)
 	return pc.LocalDescription().SDP, nil
 }
 
+func validateAnswerTransport(answer string) error {
+	if strings.Contains(answer, "AES/KCP") && !strings.Contains(answer, "m=video ") && !strings.Contains(answer, "m=audio ") {
+		return errors.New("camera returned proprietary Tuya AES/KCP transport; standard WebRTC video is unavailable")
+	}
+	return nil
+}
+
 func SetAnswer(pc *pion.PeerConnection, answer string) (err error) {
+	if err = validateAnswerTransport(answer); err != nil {
+		return err
+	}
+
 	desc := pion.SessionDescription{
 		Type: pion.SDPTypeAnswer,
 		SDP:  fakeFormatsInAnswer(pc.LocalDescription().SDP, answer),

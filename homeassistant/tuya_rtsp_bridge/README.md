@@ -5,7 +5,7 @@ Turn Tuya / Smart Life cameras into plain RTSP for Frigate, go2rtc, Agent DVR.
 ## Install (Add-on store)
 
 1. **Settings → Add-ons → Add-on store → ⋮ → Repositories**
-2. Add `https://github.com/JuanmanDev/tuya-rtsp-bridge`
+2. Add `https://github.com/Wheemer/tuya-rtsp-bridge`
 3. **⋮ → Check for updates**
 4. Install **Tuya RTSP Bridge** → **Start**
 5. Open `http://<ha-host>:8787` → **Create QR** → scan & confirm in Smart Life

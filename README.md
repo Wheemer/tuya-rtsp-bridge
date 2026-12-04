@@ -5,11 +5,11 @@
 </p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![CI](https://github.com/JuanmanDev/tuya-rtsp-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JuanmanDev/tuya-rtsp-bridge/actions/workflows/ci.yml)
-[![Docker](https://github.com/JuanmanDev/tuya-rtsp-bridge/actions/workflows/docker.yml/badge.svg)](https://github.com/JuanmanDev/tuya-rtsp-bridge/pkgs/container/tuya-rtsp-bridge)
+[![CI](https://github.com/Wheemer/tuya-rtsp-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/Wheemer/tuya-rtsp-bridge/actions/workflows/ci.yml)
+[![Docker](https://github.com/Wheemer/tuya-rtsp-bridge/actions/workflows/docker.yml/badge.svg)](https://github.com/Wheemer/tuya-rtsp-bridge/pkgs/container/tuya-rtsp-bridge)
 [![Fork of DanEng1982/tuya-rtsp-bridge](https://img.shields.io/badge/fork%20of-DanEng1982%2Ftuya--rtsp--bridge-blue)](https://github.com/DanEng1982/tuya-rtsp-bridge)
-[![GitHub stars](https://img.shields.io/github/stars/JuanmanDev/tuya-rtsp-bridge?style=social)](https://github.com/JuanmanDev/tuya-rtsp-bridge/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/JuanmanDev/tuya-rtsp-bridge)](https://github.com/JuanmanDev/tuya-rtsp-bridge/issues)
+[![GitHub stars](https://img.shields.io/github/stars/JuanmanDev/tuya-rtsp-bridge?style=social)](https://github.com/Wheemer/tuya-rtsp-bridge/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/JuanmanDev/tuya-rtsp-bridge)](https://github.com/Wheemer/tuya-rtsp-bridge/issues)
 [![English](README.md)](README.md) [![Deutsch](README.de.md)](README.de.md) [![Nederlands](README.nl.md)](README.nl.md) [![Français](README.fr.md)](README.fr.md) [![Español](README.es.md)](README.es.md) [![Português](README.pt.md)](README.pt.md) [![Italiano](README.it.md)](README.it.md) [![Polski](README.pl.md)](README.pl.md) [![Čeština](README.cs.md)](README.cs.md) [![Русский](README.ru.md)](README.ru.md) [![Українська](README.uk.md)](README.uk.md) [![Bahasa Indonesia](README.id.md)](README.id.md) [![简体中文](README.zh.md)](README.zh.md) [![हिन्दी](README.hi.md)](README.hi.md) [![日本語](README.ja.md)](README.ja.md) [![한국어](README.ko.md)](README.ko.md) [![עברית](README.he.md)](README.he.md) [![ייִדיש](README.yi.md)](README.yi.md)
 
 > [!NOTE]
@@ -47,7 +47,7 @@ Signaling still uses Tuya. When you watch from this PC, video typically stays on
 
 - **Email / password login** next to the QR flow (`POST /api/login/password`, Tuya RSA + MD5 password protocol)
 - **Session auto-renew** — re-logs in automatically on `USER_SESSION_LOSS` / `USER_SESSION_INVALID`, so streams no longer die after Tuya’s **72-hour** web session limit
-- **Prebuilt Docker images** on GHCR for `amd64` and `arm64`: `ghcr.io/juanmandev/tuya-rtsp-bridge` — no local build needed
+- **Prebuilt Docker images** on GHCR for `amd64` and `arm64`: `ghcr.io/wheemer/tuya-rtsp-bridge` — no local build needed
 - **Prebuilt Home Assistant add-on images** — installing / updating the add-on is a pull, not a long on-device Go build
 - Docker: bind-mounted `./data` / `./config` are chowned on start (fixes `PermissionError` on fresh Linux hosts); `PUID` / `PGID` supported
 - More robust startup: falls back to the cached camera list if cloud discovery fails; native `/proc` fallback when `pgrep` / `pkill` are missing
@@ -132,7 +132,7 @@ Windows users do **not** install Python, VLC, or ffmpeg. That is all inside the 
 ### 1. Install
 
 - **Docker (Linux / HA host):** prebuilt image — see [Docker quick start](#docker-quick-start) · [docs/docker.md](docs/docker.md)
-- **Home Assistant OS add-on:** add `https://github.com/JuanmanDev/tuya-rtsp-bridge` as add-on repository — [homeassistant/tuya_rtsp_bridge/](homeassistant/tuya_rtsp_bridge/) (host network)
+- **Home Assistant OS add-on:** add `https://github.com/Wheemer/tuya-rtsp-bridge` as add-on repository — [homeassistant/tuya_rtsp_bridge/](homeassistant/tuya_rtsp_bridge/) (host network)
 - **Windows:** `TuyaRtspBridge-Setup.exe` from the [upstream Releases](https://github.com/DanEng1982/tuya-rtsp-bridge/releases) (1.2.x, without this fork’s email login / auto-renew) — or run this fork [from source](#install-from-source) with `launch.bat`. Details: [docs/windows.md](docs/windows.md)
 - **Arch Linux:** [docs/arch-linux.md](docs/arch-linux.md) — `./launch.sh` or `packaging/arch/PKGBUILD`
 - **From source:** see [Install from source](#install-from-source)
@@ -151,7 +151,7 @@ docker compose up -d
 or without compose:
 
 ```bash
-docker run -d --name tuya-rtsp-bridge --restart unless-stopped --network host   -v ./data:/data -v ./config:/config   ghcr.io/juanmandev/tuya-rtsp-bridge:latest
+docker run -d --name tuya-rtsp-bridge --restart unless-stopped --network host   -v ./data:/data -v ./config:/config   ghcr.io/wheemer/tuya-rtsp-bridge:latest
 ```
 
 Then open `http://<this-host>:8787`. Tags: `latest` (main), `1.3.0` / `1.3` (releases), `sha-<commit>`. Platforms: `linux/amd64`, `linux/arm64`.
@@ -185,7 +185,7 @@ Ready-made snippets: [docs/nvr.md](docs/nvr.md).
 ## Install from source
 
 ```bat
-git clone https://github.com/JuanmanDev/tuya-rtsp-bridge.git
+git clone https://github.com/Wheemer/tuya-rtsp-bridge.git
 cd tuya-rtsp-bridge
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
@@ -232,8 +232,8 @@ If this un-clouded a camera you already own, **star the repo** so the next perso
 
 Then pick one:
 
-- [Report a camera model](https://github.com/JuanmanDev/tuya-rtsp-bridge/issues/new?template=camera.yml) (Smart Life / Tuya Smart + region)
-- [Suggest a feature](https://github.com/JuanmanDev/tuya-rtsp-bridge/issues/new?template=feature.yml)
+- [Report a camera model](https://github.com/Wheemer/tuya-rtsp-bridge/issues/new?template=camera.yml) (Smart Life / Tuya Smart + region)
+- [Suggest a feature](https://github.com/Wheemer/tuya-rtsp-bridge/issues/new?template=feature.yml)
 - Add a language or fix a string in `src/i18n.py` — see [CONTRIBUTING.md](CONTRIBUTING.md)
 
 PRs from anywhere are welcome. English in code comments; UI already speaks eighteen languages.
@@ -246,3 +246,11 @@ Vendored engine: MIT, Copyright (c) 2025 seydx — full text in [NOTICE.md](NOTI
 Tuya, Smart Life, and iSmartLife are trademarks of their owners. This project is not affiliated with Tuya Inc. or with seydx beyond using their MIT-licensed engine with credit.
 
 Names, local data, bundled licenses: [docs/legal.md](docs/legal.md).
+
+## Wheemer maintenance branch
+
+This fork incorporates [upstream PR #4](https://github.com/DanEng1982/tuya-rtsp-bridge/pull/4) with bounded authentication retries, private credential files, logout cleanup and a startup script that does not require bashio functions. Credentials are saved only when session renewal is explicitly selected. Choose your own country code during password sign-in.
+
+Install this as a **Home Assistant App** through Settings → Apps → App store → Repositories. It is not a HACS integration (upstream issue #5). The optional active stream-probing watchdog defaults off: it opens extra camera sessions and may disturb cameras that cannot tolerate concurrent viewers. Frigate/go2rtc should share a persistent feed.
+
+Camera discovery and PTZ control do not establish video compatibility. In particular, a camera returning a proprietary AES/KCP SDP instead of RTP audio/video cannot be assumed to work with a standard WebRTC receiver. No firmware reset or camera re-pairing is required for a compatibility test.

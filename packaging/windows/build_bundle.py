@@ -32,7 +32,7 @@ VLC_URL = "https://download.videolan.org/pub/videolan/vlc/3.0.21/win64/vlc-3.0.2
 FFMPEG_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
 ISCC = Path(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe")
 
-UA = "tuya-rtsp-bridge-bundle/1.2 (+https://github.com/JuanmanDev/tuya-rtsp-bridge)"
+UA = "tuya-rtsp-bridge-bundle/1.2 (+https://github.com/Wheemer/tuya-rtsp-bridge)"
 
 
 def log(msg: str) -> None:

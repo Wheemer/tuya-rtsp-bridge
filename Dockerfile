@@ -18,7 +18,7 @@ FROM python:3.14-slim-trixie
 ARG APP_VERSION=dev
 LABEL org.opencontainers.image.title="Tuya RTSP Bridge" \
       org.opencontainers.image.description="Turn Tuya / Smart Life cameras into plain RTSP for Frigate, go2rtc, Agent DVR." \
-      org.opencontainers.image.source="https://github.com/JuanmanDev/tuya-rtsp-bridge" \
+      org.opencontainers.image.source="https://github.com/Wheemer/tuya-rtsp-bridge" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${APP_VERSION}"
 

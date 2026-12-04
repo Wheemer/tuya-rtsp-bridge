@@ -506,18 +506,21 @@ func (cs *CameraStream) SetShutdownDelay(delay time.Duration) {
 }
 
 func (cs *CameraStream) Stop() {
-	// Clear all clients first
-	for sessionID := range cs.clients {
-		cs.RemoveClient(sessionID)
+	cs.mutex.RLock()
+	sessions := make([]string, 0, len(cs.clients))
+	for id := range cs.clients {
+		sessions = append(sessions, id)
 	}
-
-	// Stop the stream
+	cs.mutex.RUnlock()
+	for _, id := range sessions {
+		cs.RemoveClient(id)
+	}
 	cs.stopStream()
 }
 
 func (cs *CameraStream) startStream() {
 	cs.mutex.Lock()
-	if cs.active {
+	if cs.active || cs.connecting {
 		cs.mutex.Unlock()
 		return
 	}

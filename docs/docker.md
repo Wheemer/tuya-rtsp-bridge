@@ -8,7 +8,7 @@ Session files stay in `./data` and `./config` next to the compose file — never
 
 Host networking lets the engine talk to cameras on the LAN (WebRTC/UDP + PTZ on TCP 6668).
 
-Prebuilt multi-arch image (`linux/amd64`, `linux/arm64`): **`ghcr.io/juanmandev/tuya-rtsp-bridge`**
+Prebuilt multi-arch image (`linux/amd64`, `linux/arm64`): **`ghcr.io/wheemer/tuya-rtsp-bridge`**
 
 ```bash
 mkdir tuya-rtsp-bridge && cd tuya-rtsp-bridge
@@ -19,7 +19,7 @@ docker compose up -d
 Or build from a checkout:
 
 ```bash
-git clone https://github.com/JuanmanDev/tuya-rtsp-bridge.git
+git clone https://github.com/Wheemer/tuya-rtsp-bridge.git
 cd tuya-rtsp-bridge
 docker compose up -d --build
 ```
@@ -46,7 +46,7 @@ rtsp://<this-host>:8554/<CameraName>/hd
 
 Supervisor add-on: [`homeassistant/tuya_rtsp_bridge/`](../homeassistant/tuya_rtsp_bridge/).
 
-1. Add `https://github.com/JuanmanDev/tuya-rtsp-bridge` as a custom add-on repository (prebuilt images for `amd64` / `aarch64` are pulled from GHCR — no on-device build)
+1. Add `https://github.com/Wheemer/tuya-rtsp-bridge` as a custom add-on repository (prebuilt images for `amd64` / `aarch64` are pulled from GHCR — no on-device build)
 2. **Settings → Add-ons → Add-on store → ⋮ → Repositories** if needed
 3. Install **Tuya RTSP Bridge** → Start
 4. Open `http://<ha-host>:8787` for QR login

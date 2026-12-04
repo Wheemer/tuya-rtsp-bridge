@@ -13,7 +13,7 @@ FLAGS = DATA / "ui_flags.json"
 SRC = Path(__file__).resolve().parent
 DEFAULTS = {
     "rtsp": True,
-    "watchdog": True,
+    "watchdog": False,
     "archive": False,
     "hls": False,
 }

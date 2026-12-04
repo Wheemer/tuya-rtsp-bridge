@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1 - Wheemer maintenance
+
+- Incorporate upstream authentication PR #4 while retaining fork-owned build sources.
+- Limit session recovery to one retry, rate-limit failed renewals and avoid password logins on network/permission errors.
+- Write credentials and sessions atomically with private file permissions; logout removes saved renewal credentials.
+- Fix startup without bashio functions (upstream #6); clarify Apps versus HACS installation (#5).
+- Disable active camera-probing watchdog by default to avoid unnecessary sessions.
+- Add regression tests for authentication failures, credential cleanup and app startup.
+
 ## 1.3.0 (fork: JuanmanDev/tuya-rtsp-bridge)
 
 Fork of [DanEng1982/tuya-rtsp-bridge](https://github.com/DanEng1982/tuya-rtsp-bridge) — upstream [PR #4](https://github.com/DanEng1982/tuya-rtsp-bridge/pull/4) was not merged.
@@ -8,9 +17,9 @@ Fork of [DanEng1982/tuya-rtsp-bridge](https://github.com/DanEng1982/tuya-rtsp-br
 - Startup falls back to cached camera list if cloud discovery fails; `/proc` fallback when `pgrep` / `pkill` are missing; `procps` in images
 - New login strings translated for all 18 UI languages
 - `cryptography` added to requirements (password login needed it but it was missing)
-- Docker: prebuilt multi-arch images on GHCR (`ghcr.io/juanmandev/tuya-rtsp-bridge`, amd64 + arm64), engine cross-compiled
+- Docker: prebuilt multi-arch images on GHCR (`ghcr.io/wheemer/tuya-rtsp-bridge`, amd64 + arm64), engine cross-compiled
 - Docker: entrypoint chowns `/data` and `/config` then drops to uid 1000 (`PUID` / `PGID`) — fixes `PermissionError` with fresh bind mounts on Linux
-- HA add-on: prebuilt images (`ghcr.io/juanmandev/tuya-rtsp-bridge-addon-{arch}`), Debian trixie base; armv7 dropped (no Pillow wheels; HA dropped 32-bit)
+- HA add-on: prebuilt images (`ghcr.io/wheemer/tuya-rtsp-bridge-addon-{arch}`), Debian trixie base; armv7 dropped (no Pillow wheels; HA dropped 32-bit)
 - Updated: Go 1.27 (module needs 1.26+), pion/webrtc 4.2.26, x/net 0.63, Python 3.14, requests 2.34, pillow 13, tinytuya 1.21, cryptography 50, python-vlc 3.0.21203
 - CI: runs all tests + engine build; GitHub Actions bumped to current majors
 
