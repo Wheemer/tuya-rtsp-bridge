@@ -6,16 +6,17 @@ ARG BUILD_FROM=ghcr.io/home-assistant/amd64-base-debian:trixie
 ARG REPO_URL=https://github.com/Wheemer/tuya-rtsp-bridge.git
 ARG REPO_REF=main
 # Bump APP_VERSION on every release so Docker does not reuse a stale git clone.
-ARG APP_VERSION=1.3.2
+ARG APP_VERSION=1.3.3
 
 FROM golang:1.27-trixie AS engine
 ARG REPO_URL
 ARG REPO_REF
 ARG APP_VERSION
+ARG BUILD_VERSION=dev
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-RUN echo "engine ${APP_VERSION} ${REPO_REF}" \
+RUN echo "engine ${BUILD_VERSION} ${APP_VERSION} ${REPO_REF}" \
     && git clone --depth 1 --branch "${REPO_REF}" "${REPO_URL}" repo \
     && cd repo/vendor/tuya-ipc-terminal \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/tuya-ipc-terminal .
@@ -24,6 +25,7 @@ FROM ${BUILD_FROM}
 ARG REPO_URL
 ARG REPO_REF
 ARG APP_VERSION
+ARG BUILD_VERSION=dev
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -31,7 +33,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-RUN echo "app ${APP_VERSION} ${REPO_REF}" \
+RUN echo "app ${BUILD_VERSION} ${APP_VERSION} ${REPO_REF}" \
     && git clone --depth 1 --branch "${REPO_REF}" "${REPO_URL}" /tmp/repo \
     && cp /tmp/repo/requirements-docker.txt /app/requirements-docker.txt \
     && cp -a /tmp/repo/src /app/src \
