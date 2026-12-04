@@ -37,6 +37,8 @@ func (w *Waiter) Wait() error {
 
 	w.WaitGroup.Wait()
 
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	return w.err
 }
 
