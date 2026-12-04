@@ -331,7 +331,6 @@ func (s *RTSPServer) getOrCreateStream(camera *storage.CameraInfo, streamResolut
 
 	// Create new stream
 	stream := NewCameraStream(camera, streamResolution, user, s.storageManager, s)
-	stream.connecting = true
 
 	stream.webrtcBridge.OnError = func(err error) {
 		if stream.active || stream.connecting {
