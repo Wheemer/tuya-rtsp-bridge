@@ -36,7 +36,7 @@ func InitLogger() zerolog.Logger {
 	writer = console
 	writer = zerolog.MultiLevelWriter(writer, MemoryLog)
 
-	lvl, _ := zerolog.ParseLevel("trace")
+	lvl, _ := zerolog.ParseLevel("info")
 	Logger = zerolog.New(writer).Level(lvl)
 
 	zerolog.TimeFieldFormat = zerolog.TimeFormatUnixMs
