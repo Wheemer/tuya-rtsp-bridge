@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.7
+
+- Wait for native H.264 codec headers before answering RTSP DESCRIBE, preventing incorrect MSE track proportions on startup. Cache headers before viewer SETUP. Original video passes through unchanged.
+
+
 ## 1.3.6
 
 - Bootstrap new RTSP viewers with the camera's actual H.264 SPS/PPS and a keyframe, without modifying encoded video.

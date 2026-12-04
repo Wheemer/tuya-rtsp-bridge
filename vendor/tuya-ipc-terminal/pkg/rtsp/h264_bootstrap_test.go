@@ -63,3 +63,17 @@ func TestH264BootstrapRefreshesChangedParameters(t *testing.T) {
 		t.Fatal("new decoder parameters not delivered")
 	}
 }
+
+// DESCRIBE must have real codec metadata even before any client reaches SETUP.
+func TestHeadersAvailableBeforeViewerSetup(t *testing.T) {
+	rf := NewRTPForwarder()
+	rf.h264Bootstrap = &h264Bootstrap{}
+	rf.ForwardVideoPacket(&rtp.Packet{Payload: hdSPS})
+	rf.ForwardVideoPacket(&rtp.Packet{Payload: cameraPPS})
+	if got := rf.h264Bootstrap.fmtp(); !strings.Contains(got, "sprop-parameter-sets=") || !strings.Contains(got, "profile-level-id=4d0028") {
+		t.Fatalf("missing native codec metadata before SETUP: %s", got)
+	}
+	if len(rf.h264Bootstrap.ready) != 0 {
+		t.Fatal("metadata observation must not initialize a viewer")
+	}
+}

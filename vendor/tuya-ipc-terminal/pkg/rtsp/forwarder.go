@@ -267,6 +267,9 @@ func (rf *RTPForwarder) ForwardVideoPacket(packet *rtp.Packet) {
 	rf.mutex.RLock()
 	defer rf.mutex.RUnlock()
 
+	if rf.h264Bootstrap != nil {
+		rf.h264Bootstrap.packets(nil, packet)
+	}
 	if len(rf.clients) == 0 {
 		return
 	}

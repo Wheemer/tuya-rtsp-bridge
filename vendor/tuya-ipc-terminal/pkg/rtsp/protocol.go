@@ -289,7 +289,19 @@ func (s *RTSPServer) handleDescribe(client *RTSPClient, request *RTSPRequest) {
 	// Generate SDP for the camera stream
 	sdp := s.generateSDP(client.stream.camera, request.URL, client.stream.resolution)
 	if bridge := client.stream.webrtcBridge; bridge != nil && bridge.rtpForwarder != nil && bridge.rtpForwarder.h264Bootstrap != nil {
-		sdp = strings.Replace(sdp, "a=fmtp:96 packetization-mode=1\r\n", "a=fmtp:96 "+bridge.rtpForwarder.h264Bootstrap.fmtp()+"\r\n", 1)
+		// Never let an MSE muxer construct its track using placeholder geometry.
+		bootstrap := bridge.rtpForwarder.h264Bootstrap
+		deadline := time.Now().Add(20 * time.Second)
+		fmtp := bootstrap.fmtp()
+		for !strings.Contains(fmtp, "sprop-parameter-sets=") && time.Now().Before(deadline) {
+			time.Sleep(25 * time.Millisecond)
+			fmtp = bootstrap.fmtp()
+		}
+		if !strings.Contains(fmtp, "sprop-parameter-sets=") {
+			sendRTSPResponse(client.conn, 503, "Service Unavailable", map[string]string{"CSeq": strconv.Itoa(request.CSeq), "Retry-After": "2"}, "")
+			return
+		}
+		sdp = strings.Replace(sdp, "a=fmtp:96 packetization-mode=1\r\n", "a=fmtp:96 "+fmtp+"\r\n", 1)
 	}
 
 	headers := map[string]string{

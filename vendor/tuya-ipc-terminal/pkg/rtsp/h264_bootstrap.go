@@ -46,6 +46,10 @@ func (b *h264Bootstrap) packets(client *RTPClient, packet *rtp.Packet) []*rtp.Pa
 			idr = len(nal) > 1 && nal[1]&0x80 != 0 && nal[1]&31 == 5
 		}
 	}
+	// A nil client observes codec headers before RTSP SETUP creates viewers.
+	if client == nil {
+		return nil
+	}
 	if b.ready[client] {
 		return []*rtp.Packet{packet}
 	}

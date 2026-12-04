@@ -77,6 +77,10 @@ func NewWebRTCBridge(camera *storage.CameraInfo, streamResolution string, user *
 		cancel:         cancel,
 	}
 
+	var skill tuya.Skill
+	if json.Unmarshal([]byte(camera.Skill), &skill) == nil && !tuya.IsHEVC(&skill, tuya.GetStreamType(&skill, streamResolution)) {
+		wb.rtpForwarder.h264Bootstrap = &h264Bootstrap{}
+	}
 	wb.rtpForwarder.OnBackchannelAudio = wb.ForwardBackchannelAudioPacket
 
 	return wb
@@ -140,7 +144,7 @@ func (wb *WebRTCBridge) Start() error {
 	// Determine stream settings
 	wb.streamType = tuya.GetStreamType(&skill, wb.resolution)
 	wb.isHEVC = tuya.IsHEVC(&skill, wb.streamType)
-	if !wb.isHEVC {
+	if !wb.isHEVC && wb.rtpForwarder.h264Bootstrap == nil {
 		wb.rtpForwarder.h264Bootstrap = &h264Bootstrap{}
 	}
 	if !wb.isHEVC {
