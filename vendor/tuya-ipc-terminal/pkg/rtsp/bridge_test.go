@@ -3,6 +3,9 @@ package rtsp
 import (
 	"context"
 	pion "github.com/pion/webrtc/v4"
+	"net"
+	"os"
+	"strings"
 	"testing"
 	"time"
 	"tuya-ipc-terminal/pkg/storage"
@@ -65,5 +68,61 @@ func TestStopClosesDisconnectedPeer(t *testing.T) {
 	wb.Stop()
 	if pc.ConnectionState() != pion.PeerConnectionStateClosed {
 		t.Fatal("disconnected peer was left open")
+	}
+}
+
+func TestRepeatedUnconnectedICECleanupDoesNotRetainSockets(t *testing.T) {
+	countSockets := func() int {
+		entries, err := os.ReadDir("/proc/self/fd")
+		if err != nil {
+			t.Skip("Linux descriptor accounting required")
+		}
+		count := 0
+		for _, entry := range entries {
+			target, _ := os.Readlink("/proc/self/fd/" + entry.Name())
+			if strings.HasPrefix(target, "socket:[") {
+				count++
+			}
+		}
+		return count
+	}
+	baseline := countSockets()
+	for i := 0; i < 12; i++ {
+		settings := pion.SettingEngine{}
+		settings.SetNetworkTypes([]pion.NetworkType{pion.NetworkTypeUDP4, pion.NetworkTypeUDP6})
+		settings.SetIncludeLoopbackCandidate(true)
+		settings.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
+		pc, err := pion.NewAPI(pion.WithSettingEngine(settings)).NewPeerConnection(pion.Configuration{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pc.Close()
+		if _, err = pc.AddTransceiverFromKind(pion.RTPCodecTypeVideo); err != nil {
+			t.Fatal(err)
+		}
+		complete := pion.GatheringCompletePromise(pc)
+		offer, err := pc.CreateOffer(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = pc.SetLocalDescription(offer); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-complete:
+		case <-time.After(3 * time.Second):
+			t.Fatal("local ICE gathering timed out")
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		wb := &WebRTCBridge{camera: &storage.CameraInfo{DeviceName: "local-test"}, peerConnection: pc, ctx: ctx, cancel: cancel}
+		wb.Stop()
+		if pc.ConnectionState() != pion.PeerConnectionStateClosed {
+			t.Fatal("peer left open after gathering")
+		}
+	}
+	sockets := countSockets()
+	t.Logf("12 local IPv4/IPv6 ICE cycles: socket descriptors before=%d after=%d", baseline, sockets)
+	if sockets > baseline+2 {
+		t.Fatalf("repeated unconnected peers retained sockets: before=%d after=%d", baseline, sockets)
 	}
 }

@@ -39,3 +39,5 @@ jobs:
           cache-dependency-path: vendor/tuya-ipc-terminal/go.sum
       - name: Build
         run: CGO_ENABLED=0 go build -trimpath -o /tmp/tuya-ipc-terminal .
+      - name: Stream lifecycle regression tests
+        run: go test -race ./pkg/rtsp ./pkg/webrtc
