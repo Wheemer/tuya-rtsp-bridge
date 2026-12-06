@@ -113,6 +113,9 @@ func TestRepeatedUnconnectedICECleanupDoesNotRetainSockets(t *testing.T) {
 		case <-time.After(3 * time.Second):
 			t.Fatal("local ICE gathering timed out")
 		}
+		if countSockets() <= baseline {
+			t.Fatal("local ICE test did not allocate sockets; cleanup was not exercised")
+		}
 		ctx, cancel := context.WithCancel(context.Background())
 		wb := &WebRTCBridge{camera: &storage.CameraInfo{DeviceName: "local-test"}, peerConnection: pc, ctx: ctx, cancel: cancel}
 		wb.Stop()
