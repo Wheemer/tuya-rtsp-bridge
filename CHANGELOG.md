@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.9
+
+- Release ICE peer connections, MQTT clients and forwarding resources after failed camera startup or remote disconnect, even when the stream never became connected.
+- Keep teardown idempotent and reject reuse of a stopped bridge, so repeated offline-camera retries cannot retain UDP/IPv6 sockets.
+- Add regression coverage for partially started and disconnected peer cleanup.
+
 ## 1.3.8
 
 - Release failed camera sessions even when viewers remain connected, allowing fresh WebRTC signaling after an outage.

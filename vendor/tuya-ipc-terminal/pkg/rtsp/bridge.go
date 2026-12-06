@@ -44,6 +44,7 @@ type WebRTCBridge struct {
 
 	// State
 	connected bool
+	stopped   bool
 	waiter    utils.Waiter
 	mutex     sync.RWMutex
 
@@ -88,13 +89,18 @@ func NewWebRTCBridge(camera *storage.CameraInfo, streamResolution string, user *
 	return wb
 }
 
-func (wb *WebRTCBridge) Start() error {
+func (wb *WebRTCBridge) Start() (err error) {
 	wb.mutex.Lock()
 	defer wb.mutex.Unlock()
 
-	if wb.connected {
-		return errors.New("bridge already connected")
+	if wb.connected || wb.stopped {
+		return errors.New("bridge already connected or stopped")
 	}
+	defer func() {
+		if err != nil {
+			wb.stopLocked()
+		}
+	}()
 
 	core.Logger.Info().Msgf("Starting WebRTC bridge for camera: %s", wb.camera.DeviceName)
 
@@ -191,10 +197,16 @@ func (wb *WebRTCBridge) Stop() {
 	wb.mutex.Lock()
 	defer wb.mutex.Unlock()
 
-	if !wb.connected {
+	wb.stopLocked()
+}
+
+// Starting a session allocates ICE sockets and MQTT before connected becomes
+// true. Failed startup and remote disconnect must release those resources too.
+func (wb *WebRTCBridge) stopLocked() {
+	if wb.stopped {
 		return
 	}
-
+	wb.stopped = true
 	wb.connected = false
 
 	core.Logger.Info().Msgf("Stopping WebRTC bridge for camera: %s", wb.camera.DeviceName)
@@ -448,7 +460,6 @@ func (wb *WebRTCBridge) setupMQTTCameraClient(webRTCConfig *tuya.WebRTCConfig) {
 
 	wb.cameraClient.HandleDisconnect = func() {
 		wb.handleError(errors.New("camera client disconnected"))
-		wb.connected = false
 	}
 }
 
