@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.10
+
+- Use the regional public-cloud password endpoint with Tuya’s genuine browser verification widget; retain the separate private-cloud flow.
+- Show localized, privacy-safe errors instead of raw upstream messages. Explain numeric telephone country codes and prevent country-name autofill.
+- Validate and persist sessions periodically, show expired sessions as requiring sign-in, and avoid restarting the engine when authentication is unavailable. Public-cloud reauthentication may require user verification; no automatic challenge bypass is attempted.
+- Recognize watchdog processes by identity rather than a persisted PID, and keep log readers attached to their original engine process across restarts.
+
 ## 1.3.9
 
 - Release ICE peer connections, MQTT clients and forwarding resources after failed camera startup or remote disconnect, even when the stream never became connected.

@@ -10,7 +10,7 @@ import urllib.request
 from pathlib import Path
 
 from paths import engine_exe, ffmpeg_exe, user_data
-from procutil import creationflags, kill_engine, pid_alive
+from procutil import creationflags, kill_engine, pids_matching
 
 LOCK = user_data() / "rtsp_watchdog.lock"
 LOG = user_data() / "rtsp_watchdog.log"
@@ -32,7 +32,7 @@ def already_running() -> bool:
         return False
     if pid == os.getpid():
         return False
-    return pid_alive(pid)
+    return pid in pids_matching("rtsp_watchdog.py")
 
 
 def port_up() -> bool:
@@ -119,6 +119,18 @@ def restart_engine() -> None:
 
 
 def tick() -> None:
+    # Refresh and persist the web session before expiry. A dead login cannot be
+    # repaired by repeatedly restarting the streaming engine.
+    request = urllib.request.Request("http://127.0.0.1:8787/api/session/ensure",
+        data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=65) as response:
+            state = json.loads(response.read())
+            if not state.get("ok") or not state.get("streamingEnabled", True):
+                return
+    except Exception as exc:
+        log(f"session unavailable ({type(exc).__name__}); no engine restart")
+        return
     if not port_up():
         log("8554 down → restart")
         restart_engine()

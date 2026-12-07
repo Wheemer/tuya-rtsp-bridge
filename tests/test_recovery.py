@@ -96,5 +96,30 @@ class RecoveryTests(unittest.TestCase):
             self.assertNotIn('command not found', r.stderr)
 
 
+class WatchdogIdentityTests(unittest.TestCase):
+    def test_reused_pid_does_not_suppress_watchdog(self):
+        import rtsp_watchdog as wd
+        with tempfile.TemporaryDirectory() as td:
+            lock = Path(td) / 'watchdog.lock'
+            lock.write_text('987654')
+            with patch.object(wd, 'LOCK', lock), patch.object(wd, 'pids_matching', return_value=[987655]):
+                self.assertFalse(wd.already_running())
+            with patch.object(wd, 'LOCK', lock), patch.object(wd, 'pids_matching', return_value=[987654]):
+                self.assertTrue(wd.already_running())
+
+    def test_log_reader_survives_stop_replacing_process(self):
+        from rtsp_manager import RtspManager
+        manager = RtspManager(Path('.'))
+        proc = Mock()
+        def lines():
+            manager.proc = None
+            yield 'last line'
+        proc.stdout = lines()
+        proc.poll.return_value = 0
+        manager.proc = proc
+        manager._pump(proc)
+        self.assertEqual(manager.log, ['last line', 'RTSP-Prozess beendet (0).'])
+
+
 if __name__ == '__main__':
     unittest.main()

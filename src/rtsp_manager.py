@@ -103,14 +103,15 @@ class RtspManager:
             bufsize=1,
             creationflags=flags,
         )
-        threading.Thread(target=self._pump, daemon=True).start()
+        threading.Thread(target=self._pump, args=(self.proc,), daemon=True).start()
 
-    def _pump(self) -> None:
-        if not self.proc or not self.proc.stdout:
+    def _pump(self, proc: subprocess.Popen) -> None:
+        # Keep the process being drained even if stop/start replaces self.proc.
+        if not proc.stdout:
             return
-        for line in self.proc.stdout:
+        for line in proc.stdout:
             self._log(line)
-        code = self.proc.poll()
+        code = proc.poll()
         self._log(f"RTSP-Prozess beendet ({code}).")
 
     def stop(self) -> None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import random
+import secrets
 import re
 import time
 import os
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import requests
+from auth_errors import AuthError, rejected
 
 REGIONS = {
     "eu": {
@@ -174,6 +176,8 @@ class TuyaClient:
         self._renew_lock = threading.RLock()
         self._login_generation = 0
         self._renew_after = 0.0
+        self.session_expired = False
+        self._prepared_login = None
 
     def set_region(self, region_id: str) -> None:
         if region_id not in REGIONS:
@@ -221,10 +225,16 @@ class TuyaClient:
                 )
                 if expired and attempt == 0 and self._try_password_relogin():
                     continue
+                if expired:
+                    self.session_expired = True
+                    self.last_error = str(AuthError('session_expired'))
+                    raise AuthError('session_expired')
                 resp.raise_for_status()
                 if not body.get("success"):
                     # Never expose arbitrary response text containing tokens.
-                    raise RuntimeError("Tuya session expired" if expired else "Tuya request rejected")
+                    raise rejected(body)
+                self.session_expired = False
+                self.last_error = None
                 return body
         raise RuntimeError("Tuya session expired")
 
@@ -260,75 +270,122 @@ class TuyaClient:
         country = str(data.get("countryCode") or "49")
         return email, password, country
 
-    def password_login(
-        self, email: str, password: str, country_code: str = "49"
-    ) -> dict:
-        """Protect email/password login → cookies + loginResult (no QR)."""
+    def prepare_password_login(self) -> dict:
+        """Initialize the same regional public/private flow as Tuya's web UI."""
+        with self._renew_lock:
+            fresh = requests.Session()
+            try:
+                page = fresh.get(self._url('/login'), timeout=20)
+                page.raise_for_status()
+                match = re.search(r'<script[^>]*id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>', page.text, re.S)
+                if not match:
+                    raise AuthError('rejected')
+                data = json.loads(match.group(1))
+                def env(obj):
+                    if isinstance(obj, dict):
+                        if obj.get('cloudEnv') in ('public', 'private'):
+                            return obj['cloudEnv']
+                        for value in obj.values():
+                            result = env(value)
+                            if result:
+                                return result
+                    return None
+                mode = env(data)
+                if mode not in ('public', 'private'):
+                    raise AuthError('rejected')
+                challenge = None
+                if mode == 'public':
+                    res = fresh.post(self._url('/api/jy/init'), json={}, headers=self._headers(), timeout=20)
+                    res.raise_for_status()
+                    body = res.json()
+                    if not body.get('success'):
+                        raise rejected(body)
+                    challenge = body.get('result')
+                    if not isinstance(challenge, dict) or not challenge.get('challenge'):
+                        raise AuthError('rejected')
+                previous = self._prepared_login
+                self._prepared_login = {'id': secrets.token_urlsafe(24), 'session': fresh,
+                    'host': self.host, 'mode': mode, 'expires': time.monotonic() + 540}
+                if previous:
+                    previous['session'].close()
+                return {'attemptId': self._prepared_login['id'], 'mode': mode,
+                    'verification': challenge,
+                    'scriptUrl': ('https://static1.tuyacn.com/static/th-lib/yrule/v1/loader.js'
+                        if self.region_id == 'cn' else 'https://eustatic7f2e65.cdn5th.com/static/th-lib/yrule/v1/loader.js')}
+            except Exception:
+                fresh.close()
+                raise
+
+    def password_login(self, email: str, password: str, country_code: str = '1',
+                       *, attempt_id: str = '', secure_key: str = '') -> dict:
+        """Use the regional web login and genuine browser verification token."""
         import hashlib
-
-        from cryptography.hazmat.backends import default_backend
-        from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.asymmetric import padding
-
-        email = (email or "").strip()
+        email = (email or '').strip()
+        country_code = str(country_code).strip()
+        if not country_code.isascii() or not country_code.isdigit():
+            raise AuthError('country')
         if not email or not password:
-            raise RuntimeError("Email und Passwort nötig")
-        origin = f"https://{self.host}"
-        headers = self._headers("/login")
-        # fresh jar for login
-        login_session = requests.Session()
-        login_session.get(origin + "/login", timeout=20)
-        tok = login_session.post(
-            origin + "/api/login/token",
-            json={"countryCode": str(country_code), "username": email, "isUid": False},
-            headers=headers,
-            timeout=20,
-        ).json()
-        if not tok.get("success"):
-            raise RuntimeError(
-                tok.get("errorMsg") or tok.get("errorCode") or "Login-Token fehlgeschlagen"
-            )
-        tres = tok["result"]
-        pb = tres.get("pbKey") or ""
-        token = tres.get("token")
-        pem = pb if "BEGIN" in pb else f"-----BEGIN PUBLIC KEY-----\n{pb}\n-----END PUBLIC KEY-----"
-        pub = serialization.load_pem_public_key(pem.encode(), backend=default_backend())
-        enc = pub.encrypt(
-            hashlib.md5(password.encode()).hexdigest().encode(), padding.PKCS1v15()
-        ).hex()
-        body = login_session.post(
-            origin + "/api/private/email/login",
-            json={
-                "countryCode": str(country_code),
-                "email": email,
-                "passwd": enc,
-                "token": token,
-                "ifencrypt": 1,
-                "options": '{"group":1}',
-            },
-            headers=headers,
-            timeout=20,
-        ).json()
-        if not body.get("success"):
-            raise RuntimeError(
-                body.get("errorMsg") or body.get("errorCode") or "Passwort-Login fehlgeschlagen"
-            )
-        login = body.get("result")
-        if not isinstance(login, dict) or not login.get("sid"):
-            raise RuntimeError("Passwort-Login ohne SID")
-        self.session = login_session
-        self.login = login
-        self.token = None
-        self.save_session()
-        self._login_generation += 1
-        self._renew_after = 0.0
-        return login
+            raise AuthError('missing')
+        with self._renew_lock:
+            if not attempt_id:
+                prepared = self.prepare_password_login()
+                if prepared['mode'] == 'public':
+                    # A background renewal must never fabricate a verification token.
+                    self._prepared_login['session'].close()
+                    self._prepared_login = None
+                    raise AuthError('verification_required')
+                attempt_id = prepared['attemptId']
+            attempt = self._prepared_login
+            if not attempt or not secrets.compare_digest(attempt['id'], str(attempt_id)) or attempt['host'] != self.host or attempt['expires'] < time.monotonic():
+                raise AuthError('verification_expired')
+            if attempt['mode'] == 'public' and not secure_key:
+                raise AuthError('verification_required')
+            self._prepared_login = None
+            fresh = attempt['session']
+            try:
+                hashed = hashlib.md5(password.encode()).hexdigest()
+                if attempt['mode'] == 'public':
+                    endpoint = '/api/password/login'
+                    payload = {'countryCode': country_code, 'userName': email, 'password': hashed,
+                        'securekey': secure_key, 'domain': self.host}
+                else:
+                    token_response = fresh.post(self._url('/api/login/token'),
+                        json={'countryCode': country_code, 'username': email, 'isUid': False},
+                        headers=self._headers(), timeout=20)
+                    token_response.raise_for_status()
+                    token_body = token_response.json()
+                    if not token_body.get('success'):
+                        raise rejected(token_body)
+                    endpoint = '/api/private/email/login'
+                    payload = {'countryCode': country_code, 'email': email, 'passwd': hashed,
+                        'token': token_body['result']['token'], 'ifencrypt': 0, 'options': '{"group":1}'}
+                response = fresh.post(self._url(endpoint), json=payload, headers=self._headers(), timeout=20)
+                body = response.json()
+                if not body.get('success'):
+                    raise rejected(body)
+                response.raise_for_status()
+                login = body.get('result')
+                if not isinstance(login, dict) or not login.get('sid'):
+                    raise AuthError('rejected')
+                old = self.session
+                self.session = fresh
+                self.login = login
+                self.token = None
+                self.session_expired = False
+                self.last_error = None
+                self.save_session()
+                self._login_generation += 1
+                self._renew_after = 0.0
+                old.close()
+                return login
+            except Exception:
+                fresh.close()
+                raise
 
-    def login_with_password(self, email: str, password: str, country_code: str = "34", auto_renew: bool = False) -> dict:
-        login_result = self.password_login(email, password, country_code)
+    def login_with_password(self, email: str, password: str, country_code: str = '1', auto_renew: bool = False, **verification) -> dict:
+        login_result = self.password_login(email, password, country_code, **verification)
         if auto_renew:
-            data = {"email": email, "password": password, "countryCode": country_code}
-            self._write_private(self._cloud_auth_path(), data)
+            self._write_private(self._cloud_auth_path(), {'email': email, 'password': password, 'countryCode': country_code})
         else:
             self._cloud_auth_path().unlink(missing_ok=True)
         return login_result
@@ -345,6 +402,11 @@ class TuyaClient:
                 self.password_login(email, password, country)
                 self._renew_after = 0.0
                 return True
+            except AuthError as exc:
+                self.last_error = str(exc)
+                if exc.code == "verification_required":
+                    self._renew_after = float("inf")
+                return False
             except Exception:
                 self.last_error = "Session renewal failed; retry is rate limited."
                 return False

@@ -22,6 +22,7 @@ from hd_proxy import MultiHdProxy
 from tuya_client import REGIONS, TuyaClient, safe_poll_text, slug
 from local_ptz import LocalPtz
 import services
+from auth_errors import AuthError, safe_error
 
 from paths import tuya_data, user_data, web_dir
 from i18n import t, load_lang
@@ -81,14 +82,18 @@ def public_state() -> dict:
     with state_lock:
         phase = ui_state["phase"]
         message = ui_state["message"]
+    if client.session_expired:
+        phase = "login_required"
+        message = client.last_error or t("auth_session_expired")
     return {
+        "version": "1.3.10",
         "phase": phase,
         "message": message,
         "region": client.region_id,
         "regions": {k: {"host": v["host"], "label": v["label"]} for k, v in REGIONS.items()},
         "host": client.host,
         "loginUrl": f"https://{client.host}/login",
-        "loggedIn": bool(client.login),
+        "loggedIn": bool(client.login) and not client.session_expired,
         "user": {
             "nickname": login.get("nickname") or "",
             "email": login.get("email") or login.get("username") or "",
@@ -108,6 +113,7 @@ def public_state() -> dict:
         "lanIp": ip,
         "uiPort": PORT,
         "lang": __import__("i18n").current_lang(),
+        "messages": {k: t(k) for k in ("auth_country", "auth_missing", "auth_verification_load", "auth_verification_cancelled")},
         "error": client.last_error,
         **services.status(),
         "hlsRunning": any((v or {}).get("running") for v in hd_proxy.status().values()),
@@ -243,7 +249,7 @@ def _poll_worker(generation: int) -> None:
             set_phase("waiting", "QR erneuert — bitte erneut scannen.")
     except Exception as exc:
         client.last_error = str(exc)
-        set_phase("error", str(exc))
+        set_phase("error", safe_error(exc))
         traceback.print_exc()
 
 
@@ -347,20 +353,43 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             body = self._read_json()
+            if path == "/api/login/prepare":
+                region = body.get("region")
+                if region and region != client.region_id:
+                    if region not in REGIONS:
+                        raise AuthError("rejected")
+                    client.set_region(region)
+                self._json(200, client.prepare_password_login())
+                return
+            if path == "/api/session/ensure":
+                try:
+                    generation = client._login_generation
+                    client.ensure_session()
+                    client.save_session()
+                    if client._login_generation != generation and services.load_flags()["rtsp"]:
+                        restart_rtsp_engine()
+                    self._json(200, {"ok": True, "streamingEnabled": services.load_flags()["rtsp"]})
+                except AuthError as exc:
+                    set_phase("login_required", safe_error(exc))
+                    if client.session_expired:
+                        rtsp.stop()
+                    self._json(401, {"error": safe_error(exc)})
+                return
             if path == "/api/login/password":
                 email = body.get("email", "").strip()
                 password = body.get("password", "")
                 country_code = str(body.get("countryCode") or "").strip()
                 if not country_code.isdigit():
-                    self._json(400, {"error": "A numeric country code is required."})
+                    self._json(400, {"error": t("auth_country")})
                     return
                 auto_renew = bool(body.get("autoRenew"))
                 try:
-                    client.login_with_password(email, password, country_code, auto_renew)
+                    client.login_with_password(email, password, country_code, auto_renew,
+                        attempt_id=str(body.get("attemptId") or ""), secure_key=str(body.get("secureKey") or ""))
                     cams = client.discover_cameras()
                     set_phase("logged_in", f"{len(cams)} Kamera(s) gefunden.")
                     try:
-                        rtsp.start()
+                        restart_rtsp_engine()
                         apply_service_flags(services.load_flags())
                         set_phase("logged_in", f"{len(cams)} Kamera(s) · RTSP :{rtsp.port}")
                         local_ptz.warmup([c.get("deviceId") for c in cams if c.get("deviceId")])
@@ -368,8 +397,8 @@ class Handler(SimpleHTTPRequestHandler):
                         set_phase("logged_in", f"{len(cams)} Kamera(s). RTSP: {exc}")
                     self._json(200, public_state())
                 except Exception as exc:
-                    set_phase("error", str(exc))
-                    self._json(500, {"error": str(exc)})
+                    set_phase("error", safe_error(exc))
+                    self._json(500, {"error": safe_error(exc)})
                 return
             
             if path == "/api/ptz/move":
@@ -495,7 +524,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(404, {"error": "unknown"})
         except Exception as exc:
             traceback.print_exc()
-            self._json(500, {"error": str(exc)})
+            self._json(500, {"error": safe_error(exc)})
 
 
 def _attach_file_log() -> None:
@@ -525,9 +554,9 @@ def main() -> None:
             set_phase("logged_in", f"{len(cams)} Kamera(s) gefunden.")
             client.cameras = cams
         except Exception as exc:
-            set_phase("error", f"Sitzung geladen. Kamerasuche: {exc}")
+            set_phase("error", safe_error(exc))
             
-        if cams:
+        if cams and not client.session_expired:
             try:
                 rtsp.start()
                 apply_service_flags(services.load_flags())
@@ -538,6 +567,7 @@ def main() -> None:
                 if ui_state["phase"] != "error":
                     set_phase("logged_in", f"{len(cams)} Kamera(s). RTSP: {exc}")
 
+    services.set_watchdog(services.load_flags()["watchdog"])
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"Tuya-Brücke: http://127.0.0.1:{PORT}  (PTZ=LAN-DP 119)")
     try:

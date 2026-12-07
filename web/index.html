@@ -181,6 +181,7 @@
               <button class="ghost" id="btnOutQr">Sign out</button>
             </div>
         </div>
+        <div id="captcha"></div>
         <div id="emailFlow" style="display:none;flex-direction:column;gap:12px;">
             <div>
                 <label class="k" for="emailInput">Email</label>
@@ -191,10 +192,10 @@
                 <input id="passwordInput" type="password" style="width:100%;background:#0e140e;border:1px solid var(--line);min-height:var(--hit);padding:0 10px;color:var(--ink);">
             </div>
             <div>
-                <label class="k" for="countryInput">Country Code</label>
-                <input id="countryInput" type="text" placeholder="Country code" style="width:100%;background:#0e140e;border:1px solid var(--line);min-height:var(--hit);padding:0 10px;color:var(--ink);">
+                <label class="k" for="countryInput">Telephone country code</label>
+                <input id="countryInput" name="telephone-country-code" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="1 for Canada / USA" style="width:100%;background:#0e140e;border:1px solid var(--line);min-height:var(--hit);padding:0 10px;color:var(--ink);">
             </div>
-            <label class="sw" style="border:none;min-height:0;padding:0;margin-top:4px;"><input type="checkbox" id="autoRenewCheck"><div class="t" style="font-weight:normal;color:var(--dim);">Auto-renew session</div></label>
+            <label class="sw" style="border:none;min-height:0;padding:0;margin-top:4px;"><input type="checkbox" id="autoRenewCheck"><div class="t" style="font-weight:normal;color:var(--dim);">Keep session active (Tuya may require verification when signing in again)</div></label>
             <div class="actions" style="margin-top:4px;display:flex;gap:8px;">
                 <button class="pri" id="btnEmailLogin" style="flex:1;">Sign In</button>
                 <button class="ghost" id="btnOutEmail" style="flex:1;display:none;">Sign out</button>
@@ -247,6 +248,41 @@
     let lastQrId = "";
     let yamlText = "";
     let applying = false;
+    let messages = {};
+    let verificationLoader = null;
+    const msg = (key, fallback) => messages[key] || fallback;
+    async function verifyLogin(prepared) {
+      if (prepared.mode !== "public") return "";
+      if (!window.yruleInitVerify) {
+        if (!verificationLoader) verificationLoader = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = prepared.scriptUrl;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error(msg("auth_verification_load", "Tuya verification could not load. Try QR sign-in.")));
+          document.head.appendChild(script);
+        });
+        try { await verificationLoader; } catch (e) { verificationLoader = null; throw e; }
+        for (let i=0; i<100 && !window.yruleInitVerify; i++) await new Promise(r=>setTimeout(r,100));
+      }
+      if (!window.yruleInitVerify) throw new Error(msg("auth_verification_load", "Tuya verification could not load."));
+      return new Promise((resolve, reject) => {
+        let finished = false;
+        const finish = (value, error) => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          error ? reject(error) : resolve(value);
+        };
+        const timer = setTimeout(() => finish(null, new Error(msg("auth_verification_cancelled", "Verification timed out. Select Sign In again."))), 540000);
+        try {
+          window.yruleInitVerify(prepared.verification, widget => {
+            widget.onSuccess(token => finish(JSON.stringify(token)))
+              .onClose(() => finish(null, new Error(msg("auth_verification_cancelled", "Verification cancelled. Select Sign In again."))));
+            widget.verify();
+          });
+        } catch (e) { finish(null, new Error(msg("auth_verification_load", "Tuya verification could not load."))); }
+      });
+    }
 
     function chip(el, text, kind) {
       el.textContent = text;
@@ -269,6 +305,7 @@
       return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
     }
     function render(s) {
+      messages = s.messages || messages;
       const sel = $("region");
       if (!sel.dataset.ready) {
         sel.innerHTML = "";
@@ -282,14 +319,14 @@
       }
       if (document.activeElement !== sel) sel.value = s.region;
 
-      const phaseMap = { idle:["Ready",""], waiting:["Waiting scan","wait"], logged_in:["Signed in","ok"], error:["Error","bad"] };
+      const phaseMap = { idle:["Ready",""], waiting:["Waiting scan","wait"], logged_in:["Signed in","ok"], login_required:["Sign in required","bad"], error:["Error","bad"] };
       const [pt, pk] = phaseMap[s.phase] || [s.phase, ""];
       chip($("phaseChip"), pt, pk);
       chip($("rtspChip"), s.rtsp && s.rtsp.running ? "RTSP :" + s.rtsp.port : "RTSP off", s.rtsp && s.rtsp.running ? "ok" : "");
       chip($("wdChip"), s.watchdogRunning ? "Watchdog on" : "Watchdog off", s.watchdogRunning ? "ok" : "");
       chip($("hlsChip"), s.hlsRunning ? "HLS on" : "HLS off", s.hlsRunning ? "wait" : "");
 
-      $("hint").innerHTML = s.message
+      $("hint").textContent = s.message
         ? (s.pollCount ? (s.message + " · Poll " + s.pollCount) : s.message)
         : "Smart Life: <strong>scan</strong>, then confirm.";
 
@@ -422,9 +459,9 @@
       const countryCode = $("countryInput").value.trim();
       const autoRenew = $("autoRenewCheck").checked;
       
-      if (!email || !password || !countryCode) {
+      if (!email || !password || !/^[0-9]+$/.test(countryCode)) {
         $("emailHint").style.display = "block";
-        $("emailHint").textContent = "Email, password and country code required.";
+        $("emailHint").textContent = !email || !password ? msg("auth_missing", "Enter your Smart Life email, password and telephone country code.") : msg("auth_country", "Enter 1 for Canada / USA, using digits only.");
         return;
       }
       
@@ -432,7 +469,10 @@
       $("emailHint").style.display = "none";
       
       try {
-        render(await api("/api/login/password", { email, password, countryCode, autoRenew }));
+        const prepared = await api("/api/login/prepare", {region: $("region").value});
+        const secureKey = await verifyLogin(prepared);
+        render(await api("/api/login/password", { email, password, countryCode, autoRenew, attemptId: prepared.attemptId, secureKey }));
+        $("passwordInput").value = "";
       } catch (e) {
         $("emailHint").style.display = "block";
         $("emailHint").textContent = e.message;

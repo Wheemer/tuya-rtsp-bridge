@@ -1,0 +1,141 @@
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+import requests
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from auth_errors import AuthError, rejected, safe_error
+from tuya_client import TuyaClient
+
+
+def response(body):
+    r = Mock(status_code=200)
+    r.json.return_value = body
+    return r
+
+
+class PublicLoginTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.client = TuyaClient(Path(self.temp.name))
+        self.client.set_region('us')
+        self.fresh = Mock()
+        page = Mock()
+        page.text = '<script id="__NEXT_DATA__" type="application/json">' + json.dumps({'props': {'config': {'cloudEnv': 'public'}}}) + '</script>'
+        self.fresh.get.return_value = page
+        self.challenge = {'challenge': 'test-challenge', 'apiServer': 'https://captcha.cdn5th.com'}
+        self.fresh.post.side_effect = [response({'success': True, 'result': self.challenge}),
+            response({'success': True, 'result': {'sid': 'new-session', 'uid': 'test-user'}})]
+        self.factory = patch('tuya_client.requests.Session', return_value=self.fresh)
+        self.factory.start()
+        self.addCleanup(self.factory.stop)
+        self.addCleanup(self.temp.cleanup)
+
+    def prepare(self):
+        return self.client.prepare_password_login()
+
+    def test_public_login_uses_real_browser_verification_and_public_endpoint(self):
+        prepared = self.prepare()
+        self.assertEqual(prepared['verification'], self.challenge)
+        with patch.object(self.client, 'save_session'):
+            result = self.client.password_login('test@example.invalid', 'test-password', '1',
+                attempt_id=prepared['attemptId'], secure_key='browser-verification-result')
+        self.assertEqual(result['sid'], 'new-session')
+        call = self.fresh.post.call_args_list[1]
+        self.assertEqual(call.args[0], 'https://protect-us.ismartlife.me/api/password/login')
+        self.assertEqual(call.kwargs['json'], {'countryCode': '1', 'userName': 'test@example.invalid',
+            'password': hashlib.md5(b'test-password').hexdigest(),
+            'securekey': 'browser-verification-result', 'domain': 'protect-us.ismartlife.me'})
+        self.assertIsNone(self.client._prepared_login)
+
+    def test_no_silent_public_login_without_verification(self):
+        with self.assertRaises(AuthError) as caught:
+            self.client.password_login('test@example.invalid', 'test-password', '1')
+        self.assertEqual(caught.exception.code, 'verification_required')
+        self.assertEqual(self.fresh.post.call_count, 1)
+        self.fresh.close.assert_called()
+
+    def test_attempt_cannot_be_replayed(self):
+        prepared = self.prepare()
+        with patch.object(self.client, 'save_session'):
+            self.client.password_login('test@example.invalid', 'test-password', '1',
+                attempt_id=prepared['attemptId'], secure_key='verified')
+        with self.assertRaises(AuthError):
+            self.client.password_login('test@example.invalid', 'test-password', '1',
+                attempt_id=prepared['attemptId'], secure_key='verified')
+        self.assertEqual(self.fresh.post.call_count, 2)
+
+    def test_attempt_for_other_region_is_rejected(self):
+        prepared = self.prepare()
+        self.client.set_region('ue')
+        with self.assertRaises(AuthError):
+            self.client.password_login('test@example.invalid', 'test-password', '1',
+                attempt_id=prepared['attemptId'], secure_key='verified')
+        self.assertEqual(self.fresh.post.call_count, 1)
+
+    def test_invalid_country_does_not_make_network_requests(self):
+        for country in ('Canada', '+1', '１', ''):
+            with self.assertRaises(AuthError):
+                self.client.password_login('test@example.invalid', 'test-password', country)
+        self.fresh.post.assert_not_called()
+
+    def test_chinese_rejection_does_not_escape_or_replace_working_session(self):
+        old_session = self.client.session
+        self.client.login = {'sid': 'previous-session'}
+        self.fresh.post.side_effect = [response({'success': True, 'result': self.challenge}),
+            response({'success': False, 'errorMsg': '账号或密码错误！ secret-sensitive-value'})]
+        prepared = self.prepare()
+        with self.assertRaises(AuthError) as caught:
+            self.client.password_login('test@example.invalid', 'test-password', '1',
+                attempt_id=prepared['attemptId'], secure_key='verified')
+        self.assertEqual(caught.exception.code, 'credentials')
+        self.assertTrue(str(caught.exception).isascii())
+        self.assertNotIn('secret-sensitive-value', str(caught.exception))
+        self.assertIs(self.client.session, old_session)
+        self.assertEqual(self.client.login['sid'], 'previous-session')
+        self.fresh.close.assert_called()
+
+    def test_private_deployment_keeps_private_login_format(self):
+        self.fresh.get.return_value.text = '<script id="__NEXT_DATA__">{"cloudEnv":"private"}</script>'
+        self.fresh.post.side_effect = [response({'success': True, 'result': {'token': 'private-token'}}),
+            response({'success': True, 'result': {'sid': 'private-session'}})]
+        prepared = self.prepare()
+        self.assertIsNone(prepared['verification'])
+        with patch.object(self.client, 'save_session'):
+            self.client.password_login('test@example.invalid', 'test-password', '1', attempt_id=prepared['attemptId'])
+        call = self.fresh.post.call_args_list[1]
+        self.assertTrue(call.args[0].endswith('/api/private/email/login'))
+        self.assertEqual(call.kwargs['json']['ifencrypt'], 0)
+        self.assertEqual(call.kwargs['json']['passwd'], hashlib.md5(b'test-password').hexdigest())
+
+    def test_network_error_is_readable_without_exception_details(self):
+        self.assertNotIn('sensitive', safe_error(requests.Timeout('sensitive')))
+        self.assertIn('network', safe_error(requests.Timeout()).lower())
+
+    def test_unknown_chinese_error_is_safe(self):
+        error = rejected({'errorMsg': '未知错误 sensitive'})
+        self.assertNotIn('sensitive', str(error))
+        self.assertTrue(str(error).isascii())
+
+    def test_confirmed_session_expiry_changes_validity(self):
+        self.client.login = {'sid': 'old-session'}
+        self.client.session.post = Mock(return_value=response({'success': False, 'errorCode': 'USER_SESSION_LOSS'}))
+        with self.assertRaises(AuthError):
+            self.client.ensure_session()
+        self.assertTrue(self.client.session_expired)
+
+    def test_network_failure_does_not_mark_session_expired(self):
+        self.client.login = {'sid': 'old-session'}
+        self.client.session.post = Mock(side_effect=requests.Timeout())
+        with self.assertRaises(requests.Timeout):
+            self.client.ensure_session()
+        self.assertFalse(self.client.session_expired)
+
+    def test_watchdog_does_not_restart_engine_when_auth_unavailable(self):
+        import rtsp_watchdog as wd
+        with patch.object(wd.urllib.request, 'urlopen', side_effect=OSError()), patch.object(wd, 'restart_engine') as restart, patch.object(wd, 'log'):
+            wd.tick()
+        restart.assert_not_called()

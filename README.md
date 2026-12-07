@@ -45,8 +45,8 @@ Signaling still uses Tuya. When you watch from this PC, video typically stays on
 
 ## What’s new in this fork (1.3.1)
 
-- **Email / password login** next to the QR flow (`POST /api/login/password`, Tuya RSA + MD5 password protocol)
-- **Session auto-renew** — re-logs in automatically on `USER_SESSION_LOSS` / `USER_SESSION_INVALID`, so streams no longer die after Tuya’s **72-hour** web session limit
+- **Email / password login** next to the QR flow with the correct public/private cloud flow and Tuya browser verification
+- **Session maintenance** — validates and saves the session periodically, recovers supported password sessions, and clearly requests sign-in when Tuya requires a new browser verification.
 - **Prebuilt Docker images** on GHCR for `amd64` and `arm64`: `ghcr.io/wheemer/tuya-rtsp-bridge` — no local build needed
 - **Prebuilt Home Assistant add-on images** — installing / updating the add-on is a pull, not a long on-device Go build
 - Docker: bind-mounted `./data` / `./config` are chowned on start (fixes `PermissionError` on fresh Linux hosts); `PUID` / `PGID` supported
@@ -64,7 +64,7 @@ Signaling still uses Tuya. When you watch from this PC, video typically stays on
 
 ### The app
 
-Email / password sign-in with **Auto-renew session**, running headless in Docker (web UI on `:8787`, PTZ arrows per camera):
+Email / password sign-in with session maintenance, running headless in Docker (web UI on `:8787`, PTZ arrows per camera):
 
 ![Tuya RTSP Bridge web UI in Docker: Email tab with email, password, country code and auto-renew session, cameras with RTSP HD URLs and PTZ controls.](docs/images/ui-email-login.png)
 
@@ -164,7 +164,7 @@ Then open `http://<this-host>:8787`. Tags: `latest` (main), version tags when re
 4. In Smart Life / Tuya Smart: scan, then **confirm**
 5. Cameras appear with copy-paste HD URLs
 
-**Or** use the **Email** tab: app email, password, country code (phone prefix, e.g. `34` Spain, `49` Germany, `1` USA) and tick **Auto-renew session** so the bridge signs itself in again when Tuya expires the session (~72 h). The password is stored only in your local data folder.
+**Or** use the **Email** tab: enter your Smart Life account email, password, and numeric telephone country code (`1` for Canada/USA). Select **Sign In** and complete Tuya’s verification prompt. **Keep session active** periodically validates and persists the session. If Tuya requires a new verification after expiry, sign in again or scan a QR code; unattended password renewal is not guaranteed. Credentials are stored only in your local data folder when session maintenance is selected.
 
 If the QR “does nothing”, wait — the app polls until you confirm. Wrong region = empty camera list; try the other EU/US cluster. If Windows shows a connection error once, wait a second and retry — the UI starts the local API automatically.
 
