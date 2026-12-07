@@ -376,11 +376,26 @@ class TuyaClient:
                     raise rejected(body)
                 response.raise_for_status()
                 login = body.get('result')
-                if not isinstance(login, dict) or not login.get('sid'):
+                # The public web flow authenticates with HTTP cookies and returns
+                # uid/clientId. Unlike private email login, sid is not required.
+                if not isinstance(login, dict) or not login.get('uid'):
+                    raise AuthError('rejected')
+                if attempt['mode'] == 'private' and not login.get('sid'):
                     raise AuthError('rejected')
                 for name in ('uid', 'clientId'):
                     if login.get(name):
                         fresh.cookies.set(name, str(login[name]), domain=self.host, path='/')
+                if attempt['mode'] == 'public':
+                    validation = fresh.post(self._url('/api/customized/web/app/info'),
+                        headers=self._headers('/playback'), timeout=20)
+                    validation_body = validation.json()
+                    self.last_auth_diagnostic['stage'] = 'public_session_validation'
+                    self.last_auth_diagnostic['http_status'] = validation.status_code
+                    if not validation_body.get('success'):
+                        code = str(validation_body.get('errorCode') or '')
+                        self.last_auth_diagnostic['provider_code'] = code if re.fullmatch(r'[A-Za-z0-9_.-]{1,80}', code) else 'unclassified'
+                        raise rejected(validation_body)
+                    validation.raise_for_status()
                 old = self.session
                 self.session = fresh
                 self.login = login

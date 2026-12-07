@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.12
+
+- Accept the public-cloud cookie-based login contract without requiring the private-cloud sid result field. Set the browser identity cookies and validate the authenticated app-info request before saving the session.
+
 ## 1.3.11
 
 - Replace the calling-code text field with a fixed numeric-code selector so browser autofill cannot insert a country name or full phone number.

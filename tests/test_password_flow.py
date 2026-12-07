@@ -29,7 +29,8 @@ class PublicLoginTests(unittest.TestCase):
         self.fresh.get.return_value = page
         self.challenge = {'challenge': 'test-challenge', 'apiServer': 'https://captcha.cdn5th.com'}
         self.fresh.post.side_effect = [response({'success': True, 'result': self.challenge}),
-            response({'success': True, 'result': {'sid': 'new-session', 'uid': 'test-user'}})]
+            response({'success': True, 'result': {'sid': 'new-session', 'uid': 'test-user'}}),
+            response({'success': True, 'result': {}})]
         self.factory = patch('tuya_client.requests.Session', return_value=self.fresh)
         self.factory.start()
         self.addCleanup(self.factory.stop)
@@ -52,6 +53,29 @@ class PublicLoginTests(unittest.TestCase):
             'securekey': 'browser-verification-result', 'domain': 'protect-us.ismartlife.me'})
         self.assertIsNone(self.client._prepared_login)
 
+    def test_public_cookie_session_does_not_require_private_sid(self):
+        self.fresh.post.side_effect = [response({'success': True, 'result': self.challenge}),
+            response({'success': True, 'result': {'uid': 'test-user', 'clientId': 'test-client'}}),
+            response({'success': True, 'result': {}})]
+        prepared = self.prepare()
+        with patch.object(self.client, 'save_session'):
+            result = self.client.password_login('test@example.invalid', 'test-password', '1',
+                attempt_id=prepared['attemptId'], secure_key='verified')
+        self.assertEqual(result['uid'], 'test-user')
+        self.assertEqual(self.fresh.cookies.get('uid'), 'test-user')
+        self.assertTrue(self.fresh.post.call_args.args[0].endswith('/api/customized/web/app/info'))
+
+    def test_successful_password_with_invalid_cookie_session_is_not_saved(self):
+        self.fresh.post.side_effect = [response({'success': True, 'result': self.challenge}),
+            response({'success': True, 'result': {'uid': 'test-user'}}),
+            response({'success': False, 'errorCode': 'USER_SESSION_LOSS'})]
+        prepared = self.prepare()
+        with patch.object(self.client, 'save_session') as save:
+            with self.assertRaises(AuthError):
+                self.client.password_login('test@example.invalid', 'test-password', '1',
+                    attempt_id=prepared['attemptId'], secure_key='verified')
+        save.assert_not_called()
+
     def test_no_silent_public_login_without_verification(self):
         with self.assertRaises(AuthError) as caught:
             self.client.password_login('test@example.invalid', 'test-password', '1')
@@ -67,7 +91,7 @@ class PublicLoginTests(unittest.TestCase):
         with self.assertRaises(AuthError):
             self.client.password_login('test@example.invalid', 'test-password', '1',
                 attempt_id=prepared['attemptId'], secure_key='verified')
-        self.assertEqual(self.fresh.post.call_count, 2)
+        self.assertEqual(self.fresh.post.call_count, 3)
 
     def test_attempt_for_other_region_is_rejected(self):
         prepared = self.prepare()
@@ -102,7 +126,7 @@ class PublicLoginTests(unittest.TestCase):
     def test_private_deployment_keeps_private_login_format(self):
         self.fresh.get.return_value.text = '<script id="__NEXT_DATA__">{"cloudEnv":"private"}</script>'
         self.fresh.post.side_effect = [response({'success': True, 'result': {'token': 'private-token'}}),
-            response({'success': True, 'result': {'sid': 'private-session'}})]
+            response({'success': True, 'result': {'sid': 'private-session', 'uid': 'test-user'}})]
         prepared = self.prepare()
         self.assertIsNone(prepared['verification'])
         with patch.object(self.client, 'save_session'):
