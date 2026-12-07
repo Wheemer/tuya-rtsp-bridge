@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.11
+
+- Replace the calling-code text field with a fixed numeric-code selector so browser autofill cannot insert a country name or full phone number.
+- Restore the Auto-renew session checkbox label; keep the verification caveat in its tooltip.
+
 ## 1.3.10
 
 - Use the regional public-cloud password endpoint with Tuya’s genuine browser verification widget; retain the separate private-cloud flow.

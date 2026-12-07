@@ -23,6 +23,7 @@ class PublicLoginTests(unittest.TestCase):
         self.client = TuyaClient(Path(self.temp.name))
         self.client.set_region('us')
         self.fresh = Mock()
+        self.fresh.cookies = requests.cookies.RequestsCookieJar()
         page = Mock()
         page.text = '<script id="__NEXT_DATA__" type="application/json">' + json.dumps({'props': {'config': {'cloudEnv': 'public'}}}) + '</script>'
         self.fresh.get.return_value = page
@@ -139,3 +140,33 @@ class PublicLoginTests(unittest.TestCase):
         with patch.object(wd.urllib.request, 'urlopen', side_effect=OSError()), patch.object(wd, 'restart_engine') as restart, patch.object(wd, 'log'):
             wd.tick()
         restart.assert_not_called()
+
+
+class LoginFormTests(unittest.TestCase):
+    def test_calling_code_is_a_closed_choice_not_a_phone_text_field(self):
+        from html.parser import HTMLParser
+        class FormParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.in_codes = False
+                self.codes = []
+                self.tag = None
+                self.attrs = {}
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if attrs.get('id') == 'countryInput':
+                    self.tag, self.attrs, self.in_codes = tag, attrs, True
+                if tag == 'option' and self.in_codes:
+                    self.codes.append(attrs.get('value', ''))
+            def handle_endtag(self, tag):
+                if tag == 'select':
+                    self.in_codes = False
+        path = Path(__file__).resolve().parents[1] / 'web/index.html'
+        parser = FormParser()
+        parser.feed(path.read_text())
+        self.assertEqual(parser.tag, 'select')
+        self.assertEqual(parser.attrs['autocomplete'], 'off')
+        self.assertIn('1', parser.codes)
+        self.assertGreater(len(parser.codes), 150)
+        self.assertTrue(all(not c or c.isascii() and c.isdigit() and len(c) <= 7 for c in parser.codes))
+        self.assertIn('Auto-renew session</div>', path.read_text())

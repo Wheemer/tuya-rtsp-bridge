@@ -86,7 +86,7 @@ def public_state() -> dict:
         phase = "login_required"
         message = client.last_error or t("auth_session_expired")
     return {
-        "version": "1.3.10",
+        "version": "1.3.11",
         "phase": phase,
         "message": message,
         "region": client.region_id,
@@ -397,6 +397,8 @@ class Handler(SimpleHTTPRequestHandler):
                         set_phase("logged_in", f"{len(cams)} Kamera(s). RTSP: {exc}")
                     self._json(200, public_state())
                 except Exception as exc:
+                    diagnostic = getattr(client, "last_auth_diagnostic", {})
+                    print("[auth] " + json.dumps(diagnostic, ensure_ascii=True), flush=True)
                     set_phase("error", safe_error(exc))
                     self._json(500, {"error": safe_error(exc)})
                 return

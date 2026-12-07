@@ -178,6 +178,7 @@ class TuyaClient:
         self._renew_after = 0.0
         self.session_expired = False
         self._prepared_login = None
+        self.last_auth_diagnostic = {}
 
     def set_region(self, region_id: str) -> None:
         if region_id not in REGIONS:
@@ -361,12 +362,25 @@ class TuyaClient:
                         'token': token_body['result']['token'], 'ifencrypt': 0, 'options': '{"group":1}'}
                 response = fresh.post(self._url(endpoint), json=payload, headers=self._headers(), timeout=20)
                 body = response.json()
+                result = body.get('result')
+                upstream_code = str(body.get('errorCode') or body.get('code') or '')
+                self.last_auth_diagnostic = {
+                    'stage': 'public_password' if attempt['mode'] == 'public' else 'private_password',
+                    'http_status': response.status_code,
+                    'provider_code': upstream_code if re.fullmatch(r'[A-Za-z0-9_.-]{1,80}', upstream_code) else 'unclassified',
+                    'success': body.get('success') is True,
+                    'result_keys': sorted(result) if isinstance(result, dict) else [],
+                    'cookie_names': sorted({c.name for c in fresh.cookies}),
+                }
                 if not body.get('success'):
                     raise rejected(body)
                 response.raise_for_status()
                 login = body.get('result')
                 if not isinstance(login, dict) or not login.get('sid'):
                     raise AuthError('rejected')
+                for name in ('uid', 'clientId'):
+                    if login.get(name):
+                        fresh.cookies.set(name, str(login[name]), domain=self.host, path='/')
                 old = self.session
                 self.session = fresh
                 self.login = login
