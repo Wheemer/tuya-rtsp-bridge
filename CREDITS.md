@@ -22,3 +22,10 @@ Full legal text: [NOTICE.md](NOTICE.md) · licenses in [DEPENDENCIES.md](DEPENDE
 Tuya, Smart Life, and iSmartLife are trademarks of their owners. This project
 is not affiliated with Tuya Inc. or with seydx beyond using their MIT-licensed
 engine with credit.
+
+
+Automatic mobile authorization reuses the pure-Python native gateway from
+[Wheemer/tuya-recordings v0.4.16](https://github.com/Wheemer/tuya-recordings/tree/v0.4.16),
+under the MIT license preserved in `src/smartlife_native/LICENSE`. App identity
+constants identify the client application; user session credentials are never
+included in source or images.

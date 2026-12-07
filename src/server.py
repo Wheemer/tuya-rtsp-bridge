@@ -86,7 +86,9 @@ def public_state() -> dict:
         phase = "login_required"
         message = client.last_error or t("auth_session_expired")
     return {
-        "version": "1.3.15",
+        "version": "1.3.16",
+        "automaticAuthorization": client.smartlife.configured(),
+        "nativeSetupPending": client.smartlife.pending is not None,
         "passwordLoginAvailable": client.password_login_available,
         "authNotice": t("auth_password_unavailable") if client.password_login_available is False else "",
         "phase": phase,
@@ -397,14 +399,21 @@ class Handler(SimpleHTTPRequestHandler):
                     generation = client._login_generation
                     client.ensure_session()
                     client.save_session()
-                    if client._login_generation != generation and services.load_flags()["rtsp"]:
-                        restart_rtsp_engine()
+                    if client._login_generation != generation and services.load_flags()["rtsp"] and not rtsp.running():
+                        rtsp.start()
                     self._json(200, {"ok": True, "streamingEnabled": services.load_flags()["rtsp"]})
                 except AuthError as exc:
                     set_phase("login_required", safe_error(exc))
                     if client.session_expired:
                         rtsp.stop()
                     self._json(401, {"error": safe_error(exc)})
+                return
+            if path == "/api/session/renew":
+                with client._renew_lock:
+                    client.smartlife.authorize_web(client, force_native=bool(body.get("renewNative")))
+                if services.load_flags()["rtsp"] and not rtsp.running():
+                    rtsp.start()
+                self._json(200, {"ok": True})
                 return
             if path == "/api/login/password":
                 email = body.get("email", "").strip()
@@ -483,7 +492,26 @@ class Handler(SimpleHTTPRequestHandler):
 
             if path == "/api/qr/start":
                 region = body.get("region") or "we"
-                start_qr_flow(region)
+                if region not in REGIONS:
+                    raise AuthError("rejected")
+                client.generation += 1
+                client.set_region(region)
+                client.token = client.smartlife.begin_setup(region, str(body.get("profile") or "smart_life"))
+                set_phase("waiting", "Scan with the selected app and confirm, then select I've approved. Future authorization renews automatically.")
+                self._json(200, public_state())
+                return
+            if path == "/api/qr/finish":
+                home = body.get("homeId")
+                result = client.smartlife.finish_setup((client.login or {}).get("uid"), int(home) if home is not None else None)
+                if result.get("homes"):
+                    self._json(200, result)
+                    return
+                with client._renew_lock:
+                    client.smartlife.authorize_web(client)
+                    cams = client.discover_cameras()
+                restart_rtsp_engine()
+                apply_service_flags(services.load_flags())
+                set_phase("logged_in", f"{len(cams)} cameras · automatic app authorization active")
                 self._json(200, public_state())
                 return
             if path == "/api/logout":

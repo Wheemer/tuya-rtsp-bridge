@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 import requests
-from auth_errors import AuthError, rejected
+from auth_errors import AuthError, rejected, safe_error
+from smartlife_session import SmartLifeAuthorization
 
 REGIONS = {
     "eu": {
@@ -174,6 +175,7 @@ class TuyaClient:
         self.last_poll: Optional[str] = None
         self.poll_count = 0
         self.generation = 0
+        self.smartlife = SmartLifeAuthorization(self.data_dir)
         self._renew_lock = threading.RLock()
         self._login_generation = 0
         self._renew_after = 0.0
@@ -491,6 +493,15 @@ class TuyaClient:
         with self._renew_lock:
             if time.monotonic() < self._renew_after:
                 return False
+            if self.smartlife.configured():
+                self._renew_after = time.monotonic() + 60
+                try:
+                    self.smartlife.authorize_web(self)
+                    self._renew_after = 0.0
+                    return True
+                except Exception as exc:
+                    self.last_error = safe_error(exc)
+                    return False
             email, password, country = self._load_cloud_password()
             if not email or not password:
                 return False
@@ -510,6 +521,8 @@ class TuyaClient:
 
     def ensure_session(self) -> None:
         """Network errors must not trigger an additional password login."""
+        if self.smartlife.configured() and self.smartlife.due():
+            self._try_password_relogin()
         if not self.login and not self.load_latest_session():
             if not self._try_password_relogin():
                 raise RuntimeError("Not logged in")
@@ -831,6 +844,7 @@ class TuyaClient:
             cam.unlink()
         self.session = requests.Session()
         self.token = None
+        self.smartlife.clear()
         self.login = None
         self.cameras = []
         self.discovery = {}

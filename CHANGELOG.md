@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.16
+
+- Add automatic Smart Life and Tuya Smart mobile-app authorization. An initial app approval creates a private bridge-owned session; every 12 hours it renews its own mobile authority and the short-lived camera-web login using only locally generated, account-bound tokens. No password or periodic QR scan is needed for normal renewal.
+- Keep authorized app sessions private and atomic, preserve them across restarts, and delete them on sign-out. Reject account/region changes and never accept externally supplied tokens for automatic approval.
+- Reload updated credentials for new RTSP connections without restarting established camera streams. Preserve the existing 1080p forwarding and socket cleanup.
+- Offer an explicit initial approval-complete button and home selection for accounts with multiple homes.
+
 ## 1.3.15
 
 - Distinguish the QR-only web portal from the upstream IPC SDK app-account password API. Use the SDK token/RSA login for scan-only portals instead of the disabled public-web password endpoint.

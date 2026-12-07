@@ -104,7 +104,10 @@ func (wb *WebRTCBridge) Start() (err error) {
 
 	core.Logger.Info().Msgf("Starting WebRTC bridge for camera: %s", wb.camera.DeviceName)
 
-	// Create HTTP client with session
+	if err := wb.refreshUserSession(); err != nil {
+		return err
+	}
+	// Create HTTP client with the latest saved session.
 	httpClient := wb.createHTTPClient()
 	if httpClient == nil {
 		return errors.New("failed to create HTTP client")
@@ -572,6 +575,25 @@ func (wb *WebRTCBridge) handleAudioTrack(track *pion.TrackRemote) {
 			wb.rtpForwarder.ForwardAudioPacket(packet)
 		}
 	}
+}
+
+func (wb *WebRTCBridge) refreshUserSession() error {
+	if wb.storageManager == nil || wb.user == nil {
+		return nil
+	}
+	fresh, err := wb.storageManager.GetUser(wb.user.Region, wb.user.Email)
+	if err != nil {
+		return errors.New("failed to reload saved user session")
+	}
+	if fresh == nil || fresh.SessionData == nil || fresh.SessionData.LoginResult == nil {
+		return errors.New("saved user session is incomplete")
+	}
+	if wb.user.SessionData != nil && wb.user.SessionData.LoginResult != nil &&
+		wb.user.SessionData.LoginResult.Uid != "" && fresh.SessionData.LoginResult.Uid != wb.user.SessionData.LoginResult.Uid {
+		return errors.New("saved session belongs to a different account")
+	}
+	wb.user = fresh
+	return nil
 }
 
 func (wb *WebRTCBridge) createHTTPClient() *http.Client {

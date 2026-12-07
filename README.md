@@ -45,8 +45,8 @@ Signaling still uses Tuya. When you watch from this PC, video typically stays on
 
 ## What’s new in this fork (1.3.1)
 
-- **Email / phone password login** uses the upstream IPC SDK token/RSA API when the native web portal is QR-only. Portals that enable public account login use their verification flow. QR sign-in remains available.
-- **Session maintenance** — validates and saves the session periodically, recovers supported password sessions, and clearly requests sign-in when Tuya requires a new browser verification.
+- **Automatic app authorization** for Smart Life and Tuya Smart: approve the initial native-app QR once; the bridge renews both its app session and camera-web login automatically every 12 hours. No password is required. Revoked authorization still requires deliberate reapproval.
+- **Restart-safe session maintenance** — writes private credentials atomically, refreshes before web expiry, and reloads credentials on reconnect without restarting active streams.
 - **Prebuilt Docker images** on GHCR for `amd64` and `arm64`: `ghcr.io/wheemer/tuya-rtsp-bridge` — no local build needed
 - **Prebuilt Home Assistant add-on images** — installing / updating the add-on is a pull, not a long on-device Go build
 - Docker: bind-mounted `./data` / `./config` are chowned on start (fixes `PermissionError` on fresh Linux hosts); `PUID` / `PGID` supported
@@ -164,7 +164,9 @@ Then open `http://<this-host>:8787`. Tags: `latest` (main), version tags when re
 4. In Smart Life / Tuya Smart: scan, then **confirm**
 5. Cameras appear with copy-paste HD URLs
 
-**Or use the Email tab:** enter the app-account email or phone number and choose the numeric calling code. A QR-only native web portal uses the separate upstream IPC SDK password API; no unsupported public-web puzzle is shown. **Auto-renew session** maintains supported saved sessions. If the provider requires verification or rejects the account, QR approval remains available. Credentials are stored only in the local data directory when renewal is selected.
+**Automatic Smart Life / Tuya Smart authorization:** choose the app that owns the cameras, select **Create QR**, scan and approve in that app, then select **I've approved**. If you have multiple homes, select the home containing the cameras. The bridge stores its own authorized app session locally and automatically renews it and the camera-web session before expiry. Keep the data directory across upgrades and restarts. Sign out removes the saved authority.
+
+**Tuya Smart password** is a separate legacy option for Tuya Smart accounts. It does not support Smart Life passwords; Smart Life uses the automatic app authorization above.
 
 If the QR “does nothing”, wait — the app polls until you confirm. Wrong region = empty camera list; try the other EU/US cluster. If Windows shows a connection error once, wait a second and retry — the UI starts the local API automatically.
 

@@ -171,21 +171,24 @@
         </div>
         <div id="loginModes" style="display:flex;gap:4px;">
             <button id="modeQrBtn" class="pri" style="flex:1;">QR Code</button>
-            <button id="modeEmailBtn" class="ghost" style="flex:1;">Email</button>
+            <button id="modeEmailBtn" class="ghost" style="flex:1;">Tuya Smart password</button>
         </div>
         <p id="loginNotice" class="hint" hidden></p>
         <div id="qrFlow" style="display:flex;flex-direction:column;gap:16px;">
+            <select id="appProfile" aria-label="Camera app"><option value="smart_life">Smart Life</option><option value="tuya_smart">Tuya Smart</option></select>
             <div class="qr-wrap" id="qrBox"><div class="ph">No QR</div></div>
+            <select id="nativeHome" hidden aria-label="Home"></select>
             <p class="hint" id="hint">Smart Life: <strong>scan</strong>, then confirm.</p>
             <div class="actions">
               <button class="pri" id="btnQr">Create QR</button>
+              <button class="pri" id="btnQrApproved" hidden>I've approved</button>
               <button class="ghost" id="btnOutQr">Sign out</button>
             </div>
         </div>
         <div id="captcha"></div>
         <div id="emailFlow" style="display:none;flex-direction:column;gap:12px;">
             <div>
-                <label class="k" for="emailInput">Smart Life account (email or phone)</label>
+                <label class="k" for="emailInput">Tuya Smart account (email or phone)</label>
                 <input id="emailInput" type="text" autocomplete="username" style="width:100%;background:#0e140e;border:1px solid var(--line);min-height:var(--hit);padding:0 10px;color:var(--ink);">
             </div>
             <div>
@@ -535,8 +538,10 @@
     }
     function render(s) {
       messages = s.messages || messages;
-      $("loginNotice").hidden = !s.authNotice;
-      $("loginNotice").textContent = s.authNotice || "";
+      $("btnQrApproved").hidden = !s.nativeSetupPending;
+      if (!s.nativeSetupPending) $("nativeHome").hidden = true;
+      $("loginNotice").hidden = !s.authNotice && !s.automaticAuthorization;
+      $("loginNotice").textContent = s.automaticAuthorization ? "Automatic app authorization active." : (s.authNotice || "");
       $("modeEmailBtn").hidden = s.passwordLoginAvailable === false;
       if (s.passwordLoginAvailable === false && $("emailFlow").style.display !== "none") $("modeQrBtn").click();
       const sel = $("region");
@@ -716,9 +721,22 @@
 
     $("btnQr").onclick = async () => {
       lastQrId = "";
-      render(await api("/api/qr/start", { region: $("region").value }));
+      render(await api("/api/qr/start", { region: $("region").value, profile: $("appProfile").value }));
     };
     
+    $("btnQrApproved").onclick = async () => {
+      $("btnQrApproved").disabled = true;
+      try {
+        const body = $("nativeHome").hidden ? {} : {homeId: Number($("nativeHome").value)};
+        const result = await api("/api/qr/finish", body);
+        if (result.homes) {
+          $("nativeHome").replaceChildren(...result.homes.map(h => new Option(h.name, h.id)));
+          $("nativeHome").hidden = false;
+          $("hint").textContent = "Select the home containing your cameras, then select I've approved.";
+        } else render(result);
+      } catch (e) { $("hint").textContent = e.message; }
+      finally { $("btnQrApproved").disabled = false; }
+    };
     const signOut = async () => {
       lastQrId = "";
       $("emailInput").value = "";
