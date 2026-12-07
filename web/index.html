@@ -501,7 +501,9 @@
         };
         const timer = setTimeout(() => finish(null, new Error(msg("auth_verification_cancelled", "Verification timed out. Select Sign In again."))), 540000);
         try {
-          window.yruleInitVerify(prepared.verification, widget => {
+          const verification = {...prepared.verification,
+            apiServer: location.origin + "/api/verification/" + encodeURIComponent(prepared.attemptId)};
+          window.yruleInitVerify(verification, widget => {
             widget.onSuccess(token => finish(JSON.stringify(token)))
               .onClose(() => finish(null, new Error(msg("auth_verification_cancelled", "Verification cancelled. Select Sign In again."))));
             widget.verify();

@@ -23,6 +23,7 @@ class PublicLoginTests(unittest.TestCase):
         self.client = TuyaClient(Path(self.temp.name))
         self.client.set_region('us')
         self.fresh = Mock()
+        self.fresh.headers = {}
         self.fresh.cookies = requests.cookies.RequestsCookieJar()
         page = Mock()
         page.text = '<script id="__NEXT_DATA__" type="application/json">' + json.dumps({'props': {'config': {'cloudEnv': 'public'}}}) + '</script>'
@@ -75,6 +76,28 @@ class PublicLoginTests(unittest.TestCase):
                 self.client.password_login('test@example.invalid', 'test-password', '1',
                     attempt_id=prepared['attemptId'], secure_key='verified')
         save.assert_not_called()
+
+    def test_verification_relay_uses_same_session_and_fixed_provider(self):
+        prepared = self.client.prepare_password_login('browser-test-agent')
+        upstream = Mock(status_code=200, content=b'{"success":true}', headers={'Content-Type': 'application/json'})
+        self.fresh.request.return_value = upstream
+        result = self.client.relay_verification(prepared['attemptId'], 'POST', '/v1/verify?test=1', b'{}', 'application/json')
+        self.assertEqual(result[2], b'{"success":true}')
+        self.assertEqual(self.fresh.headers['User-Agent'], 'browser-test-agent')
+        self.assertEqual(self.fresh.request.call_args.args, ('POST', 'https://captcha.cdn5th.com/v1/verify?test=1'))
+        self.assertFalse(self.fresh.request.call_args.kwargs['allow_redirects'])
+
+    def test_verification_relay_rejects_arbitrary_hosts_paths_and_old_attempts(self):
+        prepared = self.prepare()
+        for path in ('https://example.invalid/x', '//127.0.0.1/x', '/../admin'):
+            with self.assertRaises(AuthError):
+                self.client.relay_verification(prepared['attemptId'], 'GET', path)
+        with self.assertRaises(AuthError):
+            self.client.relay_verification('old-attempt', 'GET', '/v1/verify')
+        self.client._prepared_login['verification_server'] = 'http://127.0.0.1'
+        with self.assertRaises(AuthError):
+            self.client.relay_verification(prepared['attemptId'], 'GET', '/v1/verify')
+        self.fresh.request.assert_not_called()
 
     def test_no_silent_public_login_without_verification(self):
         with self.assertRaises(AuthError) as caught:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.13
+
+- Keep the user-solved verification and password login on the same regional session and network connection, with the browser’s User-Agent. The verification relay is restricted to Tuya’s fixed CAPTCHA service and expires with the login attempt.
+
 ## 1.3.12
 
 - Accept the public-cloud cookie-based login contract without requiring the private-cloud sid result field. Set the browser identity cookies and validate the authenticated app-info request before saving the session.

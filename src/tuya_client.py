@@ -9,6 +9,7 @@ import time
 import os
 import tempfile
 import threading
+from urllib.parse import urlsplit, urlunsplit
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -271,10 +272,12 @@ class TuyaClient:
         country = str(data.get("countryCode") or "49")
         return email, password, country
 
-    def prepare_password_login(self) -> dict:
+    def prepare_password_login(self, user_agent: str = "") -> dict:
         """Initialize the same regional public/private flow as Tuya's web UI."""
         with self._renew_lock:
             fresh = requests.Session()
+            if user_agent:
+                fresh.headers['User-Agent'] = user_agent
             try:
                 page = fresh.get(self._url('/login'), timeout=20)
                 page.raise_for_status()
@@ -306,7 +309,7 @@ class TuyaClient:
                         raise AuthError('rejected')
                 previous = self._prepared_login
                 self._prepared_login = {'id': secrets.token_urlsafe(24), 'session': fresh,
-                    'host': self.host, 'mode': mode, 'expires': time.monotonic() + 540}
+                    'host': self.host, 'mode': mode, 'verification_server': (challenge or {}).get('apiServer'), 'expires': time.monotonic() + 540}
                 if previous:
                     previous['session'].close()
                 return {'attemptId': self._prepared_login['id'], 'mode': mode,
@@ -316,6 +319,33 @@ class TuyaClient:
             except Exception:
                 fresh.close()
                 raise
+
+    def relay_verification(self, attempt_id: str, method: str, resource: str, body: bytes = b'', content_type: str = ''):
+        """Keep the user-solved verification and login on the same network/session.
+
+        Only relay to the exact CAPTCHA service named by Tuya; this is not an
+        arbitrary URL proxy and does not solve or skip the verification.
+        """
+        with self._renew_lock:
+            attempt = self._prepared_login
+            if not attempt or not secrets.compare_digest(attempt['id'], attempt_id) or attempt['expires'] < time.monotonic():
+                raise AuthError('verification_expired')
+            base = urlsplit(attempt.get('verification_server') or '')
+            parsed = urlsplit(resource)
+            if base.scheme != 'https' or base.hostname != 'captcha.cdn5th.com' or base.port not in (None, 443):
+                raise AuthError('rejected')
+            if method not in ('GET', 'POST') or parsed.scheme or parsed.netloc or not parsed.path.startswith('/') or '..' in parsed.path.split('/') or len(body) > 131072:
+                raise AuthError('rejected')
+            url = urlunsplit(('https', base.netloc, parsed.path, parsed.query, ''))
+            headers = {'Origin': 'https://' + self.host, 'Referer': self._url('/login')}
+            if content_type:
+                headers['Content-Type'] = content_type
+            response = attempt['session'].request(method, url, data=body if method == 'POST' else None,
+                headers=headers, timeout=20, allow_redirects=False)
+            response.raise_for_status()
+            if 300 <= response.status_code < 400 or len(response.content) > 5 * 1024 * 1024:
+                raise AuthError('rejected')
+            return response.status_code, response.headers.get('Content-Type', 'application/json'), response.content
 
     def password_login(self, email: str, password: str, country_code: str = '1',
                        *, attempt_id: str = '', secure_key: str = '') -> dict:

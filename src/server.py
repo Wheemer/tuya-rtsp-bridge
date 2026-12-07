@@ -86,7 +86,7 @@ def public_state() -> dict:
         phase = "login_required"
         message = client.last_error or t("auth_session_expired")
     return {
-        "version": "1.3.12",
+        "version": "1.3.13",
         "phase": phase,
         "message": message,
         "region": client.region_id,
@@ -278,7 +278,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def log_message(self, fmt: str, *args) -> None:
         msg = fmt % args
-        if "/api/state" in msg:
+        if "/api/state" in msg or "/api/verification/" in msg:
             return
         try:
             sys.stderr.write("[ui] " + msg + "\n")
@@ -309,6 +309,26 @@ class Handler(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionAbortedError):
             pass
 
+    def _relay_verification(self) -> None:
+        path = urlparse(self.path)
+        tail = path.path[len('/api/verification/'):]
+        attempt_id, separator, resource = tail.partition('/')
+        if not separator:
+            raise AuthError('rejected')
+        length = int(self.headers.get('Content-Length') or 0)
+        if length < 0 or length > 131072:
+            raise AuthError('rejected')
+        data = self.rfile.read(length) if length else b''
+        code, content_type, content = client.relay_verification(attempt_id, self.command,
+            '/' + resource + ('?' + path.query if path.query else ''), data,
+            self.headers.get('Content-Type', ''))
+        self.send_response(code)
+        self.send_header('Content-Type', content_type)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+
     def _read_json(self) -> dict:
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0:
@@ -318,6 +338,12 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         try:
             path = urlparse(self.path).path
+            if path.startswith('/api/verification/'):
+                try:
+                    self._relay_verification()
+                except Exception as exc:
+                    self._json(502, {'error': safe_error(exc)})
+                return
             if path in ("/", "/index.html"):
                 html = (WEB / "index.html").read_bytes()
                 self.send_response(200)
@@ -352,6 +378,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         try:
+            if path.startswith('/api/verification/'):
+                self._relay_verification()
+                return
             body = self._read_json()
             if path == "/api/login/prepare":
                 region = body.get("region")
@@ -359,7 +388,7 @@ class Handler(SimpleHTTPRequestHandler):
                     if region not in REGIONS:
                         raise AuthError("rejected")
                     client.set_region(region)
-                self._json(200, client.prepare_password_login())
+                self._json(200, client.prepare_password_login(self.headers.get("User-Agent", "")))
                 return
             if path == "/api/session/ensure":
                 try:
