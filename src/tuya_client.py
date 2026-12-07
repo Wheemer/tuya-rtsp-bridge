@@ -836,20 +836,20 @@ class TuyaClient:
         return cameras
 
     def logout(self) -> None:
-        self._cloud_auth_path().unlink(missing_ok=True)
-        for f in self.data_dir.glob("user_*.json"):
-            f.unlink(missing_ok=True)
-        cam = self.data_dir / "cameras.json"
-        if cam.exists():
-            cam.unlink()
-        self.session = requests.Session()
-        self.token = None
-        self.smartlife.clear()
-        self.login = None
-        self.cameras = []
-        self.discovery = {}
-        self.last_error = None
-
+        with self._renew_lock:
+            self._cloud_auth_path().unlink(missing_ok=True)
+            for f in self.data_dir.glob("user_*.json"):
+                f.unlink(missing_ok=True)
+            cam = self.data_dir / "cameras.json"
+            if cam.exists():
+                cam.unlink()
+            self.session = requests.Session()
+            self.token = None
+            self.smartlife.clear()
+            self.login = None
+            self.cameras = []
+            self.discovery = {}
+            self.last_error = None
 
 def slug(name: str) -> str:
     s = (name or "").replace("\t", " ").replace("\r", " ").replace("\n", " ").strip()

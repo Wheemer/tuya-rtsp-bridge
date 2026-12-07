@@ -89,7 +89,7 @@ def public_state() -> dict:
         phase = "login_required"
         message = client.last_error or t("auth_session_expired")
     return {
-        "version": "1.3.17",
+        "version": "1.3.18",
         "authorizationMaintenanceRunning": authorization_thread is not None and authorization_thread.is_alive(),
         "automaticAuthorization": client.smartlife.configured(),
         "nativeSetupPending": client.smartlife.pending is not None,

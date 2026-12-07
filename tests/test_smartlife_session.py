@@ -169,3 +169,36 @@ class IndependentMaintenanceTests(unittest.TestCase):
         self.assertFalse(maintain_authorization(client))
         self.assertNotIn('sensitive',client.last_error)
         client.session.close.assert_not_called()
+
+
+class LogoutSerializationTests(unittest.TestCase):
+    def test_logout_cannot_be_undone_by_an_inflight_renewal(self):
+        import threading
+        from unittest.mock import patch
+        from tuya_client import TuyaClient
+        with tempfile.TemporaryDirectory() as td:
+            client=TuyaClient(Path(td))
+            client.login={'uid':'owner','sid':'old','email':'test@example.invalid'}
+            client.smartlife.path.write_text('{}')
+            entered,release,logged_out=threading.Event(),threading.Event(),threading.Event()
+            def renew(_client):
+                entered.set()
+                if not release.wait(2):raise RuntimeError('test renewal timed out')
+                _client.login={'uid':'owner','sid':'renewed','email':'test@example.invalid'}
+                _client.save_session()
+            def logout():
+                client.logout()
+                logged_out.set()
+            with patch.object(client.smartlife,'authorize_web',side_effect=renew):
+                renewing=threading.Thread(target=client._try_password_relogin)
+                renewing.start()
+                self.assertTrue(entered.wait(1))
+                logging_out=threading.Thread(target=logout)
+                logging_out.start()
+                self.assertFalse(logged_out.wait(0.05))
+                release.set()
+                renewing.join(2);logging_out.join(2)
+            self.assertTrue(logged_out.is_set())
+            self.assertIsNone(client.login)
+            self.assertFalse(client.smartlife.configured())
+            self.assertEqual(list(Path(td).glob('user_*.json')),[])

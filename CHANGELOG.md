@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.18
+
+- Serialize explicit sign-out with in-flight authorization renewal, so a finishing background request cannot recreate credentials after sign-out.
+
 ## 1.3.17
 
 - Keep automatic authorization maintenance independent of the optional camera-probing watchdog. A dedicated five-minute maintenance loop validates the saved session and performs scheduled native/web renewal even when media probing is disabled.
