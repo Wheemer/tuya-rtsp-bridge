@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.17
+
+- Keep automatic authorization maintenance independent of the optional camera-probing watchdog. A dedicated five-minute maintenance loop validates the saved session and performs scheduled native/web renewal even when media probing is disabled.
+
 ## 1.3.16
 
 - Add automatic Smart Life and Tuya Smart mobile-app authorization. An initial app approval creates a private bridge-owned session; every 12 hours it renews its own mobile authority and the short-lived camera-web login using only locally generated, account-bound tokens. No password or periodic QR scan is needed for normal renewal.

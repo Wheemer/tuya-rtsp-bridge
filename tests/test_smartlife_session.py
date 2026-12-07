@@ -146,3 +146,26 @@ class SmartLifeRenewalTests(unittest.TestCase):
         self.auth.begin_setup('us')
         self.now+=301
         with self.assertRaises(AuthError):self.auth.finish_setup()
+
+
+class IndependentMaintenanceTests(unittest.TestCase):
+    def test_native_authority_is_maintained_without_media_watchdog(self):
+        import threading
+        from smartlife_session import maintain_authorization
+        client=Mock()
+        client._renew_lock=threading.RLock()
+        client.smartlife.configured.return_value=True
+        self.assertTrue(maintain_authorization(client))
+        client.ensure_session.assert_called_once()
+        client.save_session.assert_called_once()
+
+    def test_maintenance_network_error_is_safe_and_does_not_drop_media(self):
+        import threading
+        from smartlife_session import maintain_authorization
+        client=Mock()
+        client._renew_lock=threading.RLock()
+        client.smartlife.configured.return_value=True
+        client.ensure_session.side_effect=requests.Timeout('sensitive-payload')
+        self.assertFalse(maintain_authorization(client))
+        self.assertNotIn('sensitive',client.last_error)
+        client.session.close.assert_not_called()

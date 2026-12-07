@@ -200,3 +200,18 @@ class SmartLifeAuthorization:
             if self.pending: self.pending['gateway'].session.close()
             self.pending = None
             self.path.unlink(missing_ok=True)
+
+
+def maintain_authorization(client):
+    """Maintain native authority independently of optional media probing."""
+    if not client.smartlife.configured():
+        return False
+    with client._renew_lock:
+        try:
+            client.ensure_session()
+            client.save_session()
+            return True
+        except Exception as exc:
+            from auth_errors import safe_error
+            client.last_error = safe_error(exc)
+            return False

@@ -251,7 +251,7 @@ Names, local data, bundled licenses: [docs/legal.md](docs/legal.md).
 
 ## Wheemer maintenance branch
 
-This fork incorporates [upstream PR #4](https://github.com/DanEng1982/tuya-rtsp-bridge/pull/4) with bounded authentication retries, private credential files, logout cleanup and a startup script that does not require bashio functions. Credentials are saved only when session renewal is explicitly selected. Choose your own country code during password sign-in.
+This fork incorporates [upstream PR #4](https://github.com/DanEng1982/tuya-rtsp-bridge/pull/4) with bounded authentication retries, private credential files, logout cleanup and a startup script that does not require bashio functions. Native app authority is saved after explicit initial app approval and maintained independently of the optional camera watchdog. Passwords are saved only when password renewal is explicitly selected.
 
 Install this as a **Home Assistant App** through Settings → Apps → App store → Repositories. It is not a HACS integration (upstream issue #5). The optional active stream-probing watchdog defaults off: it opens extra camera sessions and may disturb cameras that cannot tolerate concurrent viewers. Frigate/go2rtc should share a persistent feed.
 

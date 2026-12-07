@@ -23,6 +23,7 @@ from tuya_client import REGIONS, TuyaClient, safe_poll_text, slug
 from local_ptz import LocalPtz
 import services
 from auth_errors import AuthError, safe_error
+from smartlife_session import maintain_authorization
 
 from paths import tuya_data, user_data, web_dir
 from i18n import t, load_lang
@@ -39,6 +40,8 @@ rtsp = RtspManager(ROOT)
 hd_proxy = MultiHdProxy()
 sd_proxy = MultiHdProxy(copy=True)
 local_ptz = LocalPtz(DATA, client)
+authorization_stop = threading.Event()
+authorization_thread = None
 state_lock = threading.Lock()
 ui_state = {
     "phase": "idle",
@@ -86,7 +89,8 @@ def public_state() -> dict:
         phase = "login_required"
         message = client.last_error or t("auth_session_expired")
     return {
-        "version": "1.3.16",
+        "version": "1.3.17",
+        "authorizationMaintenanceRunning": authorization_thread is not None and authorization_thread.is_alive(),
         "automaticAuthorization": client.smartlife.configured(),
         "nativeSetupPending": client.smartlife.pending is not None,
         "passwordLoginAvailable": client.password_login_available,
@@ -604,6 +608,13 @@ def _attach_file_log() -> None:
         sys.stderr = fh
 
 
+def authorization_maintenance() -> None:
+    # No camera probes and no watchdog dependency. A saved native authority
+    # remains maintained even when users disable the optional media watchdog.
+    while not authorization_stop.wait(300):
+        maintain_authorization(client)
+
+
 def main() -> None:
     _attach_file_log()
     WEB.mkdir(parents=True, exist_ok=True)
@@ -630,10 +641,14 @@ def main() -> None:
 
     services.set_watchdog(services.load_flags()["watchdog"])
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
+    global authorization_thread
+    authorization_thread = threading.Thread(target=authorization_maintenance, name="authorization-maintenance", daemon=True)
+    authorization_thread.start()
     print(f"Tuya-Brücke: http://127.0.0.1:{PORT}  (PTZ=LAN-DP 119)")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
+        authorization_stop.set()
         hd_proxy.stop()
         sd_proxy.stop()
         rtsp.stop()
