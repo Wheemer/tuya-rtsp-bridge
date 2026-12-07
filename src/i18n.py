@@ -33,6 +33,7 @@ RTL_LANGS = frozenset({"he", "yi"})
 
 _STRINGS: dict[str, dict[str, str]] = {
     "en": {
+        "auth_password_unavailable": "This Tuya portal only offers QR sign-in. Select QR Code and confirm in the Smart Life app. Password login is not enabled by the portal.",
         "auth_credentials": "Tuya rejected the account or password. Check the Smart Life account and its registration country; this is not the Developer Platform login.",
         "auth_verification_required": "Tuya requires browser verification. Select Sign In and complete the verification, or use QR sign-in.",
         "auth_verification_expired": "The verification expired. Select Sign In to try again.",
@@ -107,6 +108,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Sign In",
     },
     "de": {
+        "auth_password_unavailable": "Dieses Tuya-Portal bietet nur QR-Anmeldung. QR Code wählen und in Smart Life bestätigen. Passwortanmeldung ist nicht aktiviert.",
         "auth_credentials": "Tuya hat Konto oder Passwort abgelehnt. Smart-Life-Konto und Registrierungsland prüfen.",
         "auth_verification_required": "Tuya verlangt eine Browserbestätigung. Anmelden und bestätigen oder QR-Anmeldung verwenden.",
         "auth_verification_expired": "Die Bestätigung ist abgelaufen. Erneut anmelden.",
@@ -181,6 +183,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Anmelden",
     },
     "fr": {
+        "auth_password_unavailable": "Ce portail Tuya propose uniquement la connexion QR. Choisissez QR Code et confirmez dans Smart Life. La connexion par mot de passe est désactivée.",
         "auth_credentials": "Tuya a refusé le compte ou le mot de passe. Vérifiez le compte Smart Life et son pays.",
         "auth_verification_required": "Tuya exige une vérification. Connectez-vous et effectuez-la, ou utilisez le QR code.",
         "auth_verification_expired": "La vérification a expiré. Recommencez la connexion.",
@@ -255,6 +258,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Se connecter",
     },
     "es": {
+        "auth_password_unavailable": "Este portal Tuya solo permite acceso por QR. Selecciona QR Code y confirma en Smart Life. El acceso con contraseña no está habilitado.",
         "auth_credentials": "Tuya rechazó la cuenta o contraseña. Comprueba la cuenta de Smart Life y su país.",
         "auth_verification_required": "Tuya requiere verificación. Inicia sesión y complétala, o usa el código QR.",
         "auth_verification_expired": "La verificación ha caducado. Inicia sesión de nuevo.",
@@ -329,6 +333,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Iniciar sesión",
     },
     "pt": {
+        "auth_password_unavailable": "Este portal Tuya só permite login por QR. Selecione QR Code e confirme no Smart Life. O login por senha não está habilitado.",
         "auth_credentials": "Tuya rejeitou a conta ou senha. Verifique a conta Smart Life e o país de registro.",
         "auth_verification_required": "Tuya exige verificação. Entre e conclua-a ou use o código QR.",
         "auth_verification_expired": "A verificação expirou. Entre novamente.",
@@ -403,6 +408,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Entrar",
     },
     "zh": {
+        "auth_password_unavailable": "此 Tuya 门户只提供扫码登录。请选择 QR Code 并在 Smart Life 应用中确认。门户未启用密码登录。",
         "auth_credentials": "Tuya 拒绝了账号或密码。请检查 Smart Life 账号及注册国家。",
         "auth_verification_required": "Tuya 要求浏览器验证。请登录并完成验证，或使用扫码登录。",
         "auth_verification_expired": "验证已过期，请重新登录。",
@@ -477,6 +483,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "登录",
     },
     "hi": {
+        "auth_password_unavailable": "यह Tuya पोर्टल केवल QR साइन-इन देता है। QR Code चुनें और Smart Life में पुष्टि करें। पासवर्ड लॉगिन सक्षम नहीं है।",
         "auth_credentials": "Tuya ने खाता या पासवर्ड अस्वीकार किया। Smart Life खाता और पंजीकरण देश जाँचें।",
         "auth_verification_required": "Tuya को सत्यापन चाहिए। साइन इन करके सत्यापन पूरा करें या QR का उपयोग करें।",
         "auth_verification_expired": "सत्यापन की अवधि समाप्त। फिर साइन इन करें।",
@@ -551,6 +558,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "साइन इन",
     },
     "it": {
+        "auth_password_unavailable": "Questo portale Tuya offre solo accesso QR. Seleziona QR Code e conferma in Smart Life. L’accesso con password non è abilitato.",
         "auth_credentials": "Tuya ha rifiutato account o password. Controlla account Smart Life e paese di registrazione.",
         "auth_verification_required": "Tuya richiede una verifica. Accedi e completala oppure usa il codice QR.",
         "auth_verification_expired": "Verifica scaduta. Accedi nuovamente.",
@@ -625,6 +633,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Accedi",
     },
     "cs": {
+        "auth_password_unavailable": "Tento portál Tuya nabízí jen přihlášení QR. Vyberte QR Code a potvrďte ve Smart Life. Přihlášení heslem není povoleno.",
         "auth_credentials": "Tuya odmítla účet nebo heslo. Ověřte účet Smart Life a zemi registrace.",
         "auth_verification_required": "Tuya vyžaduje ověření. Přihlaste se a dokončete je nebo použijte QR kód.",
         "auth_verification_expired": "Ověření vypršelo. Přihlaste se znovu.",
@@ -699,6 +708,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Přihlásit",
     },
     "ru": {
+        "auth_password_unavailable": "Этот портал Tuya поддерживает только QR-вход. Выберите QR Code и подтвердите в Smart Life. Вход по паролю не включён.",
         "auth_credentials": "Tuya отклонила аккаунт или пароль. Проверьте аккаунт Smart Life и страну регистрации.",
         "auth_verification_required": "Tuya требует проверку. Войдите и пройдите её или используйте QR-код.",
         "auth_verification_expired": "Срок проверки истёк. Войдите снова.",
@@ -773,6 +783,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Войти",
     },
     "uk": {
+        "auth_password_unavailable": "Цей портал Tuya пропонує лише QR-вхід. Виберіть QR Code і підтвердьте у Smart Life. Вхід за паролем не ввімкнено.",
         "auth_credentials": "Tuya відхилила обліковий запис або пароль. Перевірте Smart Life і країну реєстрації.",
         "auth_verification_required": "Tuya вимагає перевірку. Увійдіть і пройдіть її або скористайтеся QR-кодом.",
         "auth_verification_expired": "Термін перевірки минув. Увійдіть знову.",
@@ -847,6 +858,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Увійти",
     },
     "nl": {
+        "auth_password_unavailable": "Dit Tuya-portaal biedt alleen QR-aanmelding. Kies QR Code en bevestig in Smart Life. Wachtwoordaanmelding is niet ingeschakeld.",
         "auth_credentials": "Tuya weigert het account of wachtwoord. Controleer het Smart Life-account en registratieland.",
         "auth_verification_required": "Tuya vereist verificatie. Meld aan en voltooi deze, of gebruik QR-aanmelding.",
         "auth_verification_expired": "Verificatie verlopen. Meld opnieuw aan.",
@@ -921,6 +933,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Inloggen",
     },
     "pl": {
+        "auth_password_unavailable": "Ten portal Tuya oferuje tylko logowanie QR. Wybierz QR Code i potwierdź w Smart Life. Logowanie hasłem nie jest włączone.",
         "auth_credentials": "Tuya odrzuciła konto lub hasło. Sprawdź konto Smart Life i kraj rejestracji.",
         "auth_verification_required": "Tuya wymaga weryfikacji. Zaloguj się i ją ukończ lub użyj kodu QR.",
         "auth_verification_expired": "Weryfikacja wygasła. Zaloguj się ponownie.",
@@ -995,6 +1008,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Zaloguj",
     },
     "id": {
+        "auth_password_unavailable": "Portal Tuya ini hanya menawarkan login QR. Pilih QR Code dan konfirmasi di Smart Life. Login kata sandi tidak diaktifkan.",
         "auth_credentials": "Tuya menolak akun atau kata sandi. Periksa akun Smart Life dan negara pendaftarannya.",
         "auth_verification_required": "Tuya memerlukan verifikasi. Masuk dan selesaikan verifikasi atau gunakan kode QR.",
         "auth_verification_expired": "Verifikasi kedaluwarsa. Masuk kembali.",
@@ -1069,6 +1083,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "Masuk",
     },
     "ja": {
+        "auth_password_unavailable": "このTuyaポータルはQRログインのみ対応です。QR Codeを選びSmart Lifeで承認してください。パスワードログインは有効ではありません。",
         "auth_credentials": "Tuya がアカウントまたはパスワードを拒否しました。Smart Life のアカウントと登録国を確認してください。",
         "auth_verification_required": "Tuya の認証が必要です。ログインして認証するか、QRコードを使用してください。",
         "auth_verification_expired": "認証の期限が切れました。再度ログインしてください。",
@@ -1143,6 +1158,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "サインイン",
     },
     "ko": {
+        "auth_password_unavailable": "이 Tuya 포털은 QR 로그인만 제공합니다. QR Code를 선택하고 Smart Life에서 확인하세요. 비밀번호 로그인은 활성화되지 않았습니다.",
         "auth_credentials": "Tuya가 계정 또는 비밀번호를 거부했습니다. Smart Life 계정과 등록 국가를 확인하세요.",
         "auth_verification_required": "Tuya 인증이 필요합니다. 로그인하여 인증하거나 QR 코드를 사용하세요.",
         "auth_verification_expired": "인증이 만료되었습니다. 다시 로그인하세요.",
@@ -1217,6 +1233,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "로그인",
     },
     "he": {
+        "auth_password_unavailable": "פורטל Tuya זה מציע רק כניסה ב-QR. בחרו QR Code ואשרו ב-Smart Life. כניסה בסיסמה אינה מופעלת.",
         "auth_credentials": "Tuya דחתה את החשבון או הסיסמה. בדקו את חשבון Smart Life ומדינת הרישום.",
         "auth_verification_required": "נדרש אימות של Tuya. היכנסו והשלימו אותו או השתמשו בקוד QR.",
         "auth_verification_expired": "תוקף האימות פג. היכנסו שוב.",
@@ -1291,6 +1308,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_login": "התחברות",
     },
     "yi": {
+        "auth_password_unavailable": "דער Tuya פּאָרטאַל אָפערט נאָר QR אַרײַנלאָגירן. קלײַבט QR Code און באַשטעטיקט אין Smart Life. פּאַראָל־אַרײַנלאָגירן איז נישט אַקטיוו.",
         "auth_credentials": "Tuya האָט אָפּגעזאָגט דעם קאָנטאָ אָדער פּאַראָל. קאָנטראָלירט Smart Life און דאָס רעגיסטרירונגס־לאַנד.",
         "auth_verification_required": "Tuya דאַרף באַשטעטיקונג. מעלדט זיך אָן און באַשטעטיקט, אָדער ניצט QR.",
         "auth_verification_expired": "די באַשטעטיקונג איז אויסגעלאָפֿן. מעלדט זיך ווידער אָן.",

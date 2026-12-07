@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.14
+
+- Read the portal’s actual loginConfig before offering password verification. QR-only portals reject unsupported password requests before any puzzle, show a localized explanation and select QR sign-in.
+
 ## 1.3.13
 
 - Keep the user-solved verification and password login on the same regional session and network connection, with the browser’s User-Agent. The verification relay is restricted to Tuya’s fixed CAPTCHA service and expires with the login attempt.

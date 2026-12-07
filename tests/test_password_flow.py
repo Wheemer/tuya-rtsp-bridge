@@ -28,6 +28,7 @@ class PublicLoginTests(unittest.TestCase):
         page = Mock()
         page.text = '<script id="__NEXT_DATA__" type="application/json">' + json.dumps({'props': {'config': {'cloudEnv': 'public'}}}) + '</script>'
         self.fresh.get.return_value = page
+        self.fresh.request.return_value = response({"success": True, "result": {"loginConfig": 2}})
         self.challenge = {'challenge': 'test-challenge', 'apiServer': 'https://captcha.cdn5th.com'}
         self.fresh.post.side_effect = [response({'success': True, 'result': self.challenge}),
             response({'success': True, 'result': {'sid': 'new-session', 'uid': 'test-user'}}),
@@ -97,7 +98,16 @@ class PublicLoginTests(unittest.TestCase):
         self.client._prepared_login['verification_server'] = 'http://127.0.0.1'
         with self.assertRaises(AuthError):
             self.client.relay_verification(prepared['attemptId'], 'GET', '/v1/verify')
-        self.fresh.request.assert_not_called()
+        self.assertTrue(all("/api/config/info" in c.args[1] for c in self.fresh.request.call_args_list))
+
+    def test_qr_only_portal_does_not_start_puzzle_or_submit_password(self):
+        self.fresh.request.return_value = response({'success': True, 'result': {}})
+        with self.assertRaises(AuthError) as caught:
+            self.client.prepare_password_login()
+        self.assertEqual(caught.exception.code, 'password_unavailable')
+        self.assertFalse(self.client.password_login_available)
+        self.fresh.post.assert_not_called()
+        self.fresh.close.assert_called()
 
     def test_no_silent_public_login_without_verification(self):
         with self.assertRaises(AuthError) as caught:

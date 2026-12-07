@@ -180,11 +180,13 @@ class TuyaClient:
         self.session_expired = False
         self._prepared_login = None
         self.last_auth_diagnostic = {}
+        self.password_login_available = None
 
     def set_region(self, region_id: str) -> None:
         if region_id not in REGIONS:
             raise ValueError(f"Unbekannte Region: {region_id}")
         info = REGIONS[region_id]
+        self.password_login_available = None
         self.region_id = region_id
         self.host = info["host"]
         self.region_key = info["key"]
@@ -297,6 +299,18 @@ class TuyaClient:
                 mode = env(data)
                 if mode not in ('public', 'private'):
                     raise AuthError('rejected')
+                config_endpoint = '/api/private/config/info' if mode == 'private' else '/api/config/info'
+                config_response = fresh.request('POST', self._url(config_endpoint),
+                    json={'domain': self.host}, headers=self._headers(), timeout=20)
+                config_response.raise_for_status()
+                config_body = config_response.json()
+                if not config_body.get('success'):
+                    raise rejected(config_body)
+                config = config_body.get('result') or {}
+                # Tuya's native UI defaults missing loginConfig to scan (0).
+                self.password_login_available = config.get('loginConfig', 0) in (1, 2, 3)
+                if not self.password_login_available:
+                    raise AuthError('password_unavailable')
                 challenge = None
                 if mode == 'public':
                     res = fresh.post(self._url('/api/jy/init'), json={}, headers=self._headers(), timeout=20)

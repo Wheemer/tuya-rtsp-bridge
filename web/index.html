@@ -173,6 +173,7 @@
             <button id="modeQrBtn" class="pri" style="flex:1;">QR Code</button>
             <button id="modeEmailBtn" class="ghost" style="flex:1;">Email</button>
         </div>
+        <p id="loginNotice" class="hint" hidden></p>
         <div id="qrFlow" style="display:flex;flex-direction:column;gap:16px;">
             <div class="qr-wrap" id="qrBox"><div class="ph">No QR</div></div>
             <p class="hint" id="hint">Smart Life: <strong>scan</strong>, then confirm.</p>
@@ -534,6 +535,10 @@
     }
     function render(s) {
       messages = s.messages || messages;
+      $("loginNotice").hidden = !s.authNotice;
+      $("loginNotice").textContent = s.authNotice || "";
+      $("modeEmailBtn").hidden = s.passwordLoginAvailable === false;
+      if (s.passwordLoginAvailable === false && $("emailFlow").style.display !== "none") $("modeQrBtn").click();
       const sel = $("region");
       if (!sel.dataset.ready) {
         sel.innerHTML = "";
