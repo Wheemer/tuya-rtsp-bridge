@@ -310,7 +310,10 @@ class TuyaClient:
                 # Tuya's native UI defaults missing loginConfig to scan (0).
                 self.password_login_available = config.get('loginConfig', 0) in (1, 2, 3)
                 if not self.password_login_available:
-                    raise AuthError('password_unavailable')
+                    # The native portal is scan-only, but the upstream IPC SDK
+                    # also documents the separate token/RSA app-account API.
+                    mode = 'app'
+                    self.password_login_available = True
                 challenge = None
                 if mode == 'public':
                     res = fresh.post(self._url('/api/jy/init'), json={}, headers=self._headers(), timeout=20)
@@ -367,6 +370,10 @@ class TuyaClient:
         import hashlib
         email = (email or '').strip()
         country_code = str(country_code).strip()
+        if '@' not in email:
+            email = re.sub(r'[ ()-]', '', email)
+            if email.startswith('+' + country_code):
+                email = email[len(country_code) + 1:]
         if not country_code.isascii() or not country_code.isdigit():
             raise AuthError('country')
         if not email or not password:
@@ -401,9 +408,26 @@ class TuyaClient:
                     token_body = token_response.json()
                     if not token_body.get('success'):
                         raise rejected(token_body)
-                    endpoint = '/api/private/email/login'
-                    payload = {'countryCode': country_code, 'email': email, 'passwd': hashed,
-                        'token': token_body['result']['token'], 'ifencrypt': 0, 'options': '{"group":1}'}
+                    encrypted = hashed
+                    encryption_mode = 0
+                    if attempt['mode'] == 'app':
+                        from cryptography.hazmat.primitives import serialization
+                        from cryptography.hazmat.primitives.asymmetric import padding
+                        key = token_body['result'].get('pbKey') or ''
+                        pem = key if 'BEGIN' in key else '-----BEGIN PUBLIC KEY-----\n' + key + '\n-----END PUBLIC KEY-----'
+                        public_key = serialization.load_pem_public_key(pem.encode())
+                        encrypted = public_key.encrypt(hashed.encode(), padding.PKCS1v15()).hex()
+                        encryption_mode = 1
+                    is_email = '@' in email
+                    endpoint = '/api/private/email/login' if is_email else '/api/private/phone/login'
+                    payload = {'countryCode': country_code, 'passwd': encrypted,
+                        'token': token_body['result']['token'], 'ifencrypt': encryption_mode, 'options': '{"group":1}'}
+                    identifier = email
+                    if not is_email:
+                        identifier = re.sub(r'[ ()-]', '', identifier)
+                        if identifier.startswith('+' + country_code):
+                            identifier = identifier[len(country_code) + 1:]
+                    payload['email' if is_email else 'mobile'] = identifier
                 response = fresh.post(self._url(endpoint), json=payload, headers=self._headers(), timeout=20)
                 body = response.json()
                 result = body.get('result')
@@ -424,7 +448,7 @@ class TuyaClient:
                 # uid/clientId. Unlike private email login, sid is not required.
                 if not isinstance(login, dict) or not login.get('uid'):
                     raise AuthError('rejected')
-                if attempt['mode'] == 'private' and not login.get('sid'):
+                if attempt['mode'] in ('private', 'app') and not login.get('sid'):
                     raise AuthError('rejected')
                 for name in ('uid', 'clientId'):
                     if login.get(name):

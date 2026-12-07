@@ -9,7 +9,7 @@ Turns Smart Life / Tuya cameras into RTSP for Frigate, go2rtc, Agent DVR.
 3. **Check for updates**
 4. Install **Tuya RTSP Bridge** → **Start**
 5. Open `http://HOME-IP:8787` → **Create QR** → scan and confirm in Smart Life
-   — account-login portals may also offer the **Email** tab. QR-only portals require scanning and confirmation in Smart Life. **Auto-renew session** cannot bypass required QR approval or browser verification.
+   — or use **Email** with an app-account email or phone number and a numeric calling code. QR-only portals use the separate upstream IPC SDK password API. Public account-login portals may require verification. **Auto-renew session** cannot bypass required approvals.
 
 RTSP URL:
 

@@ -86,7 +86,7 @@ def public_state() -> dict:
         phase = "login_required"
         message = client.last_error or t("auth_session_expired")
     return {
-        "version": "1.3.14",
+        "version": "1.3.15",
         "passwordLoginAvailable": client.password_login_available,
         "authNotice": t("auth_password_unavailable") if client.password_login_available is False else "",
         "phase": phase,

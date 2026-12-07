@@ -100,14 +100,33 @@ class PublicLoginTests(unittest.TestCase):
             self.client.relay_verification(prepared['attemptId'], 'GET', '/v1/verify')
         self.assertTrue(all("/api/config/info" in c.args[1] for c in self.fresh.request.call_args_list))
 
-    def test_qr_only_portal_does_not_start_puzzle_or_submit_password(self):
+    def test_scan_only_web_portal_uses_documented_sdk_app_login_without_puzzle(self):
         self.fresh.request.return_value = response({'success': True, 'result': {}})
-        with self.assertRaises(AuthError) as caught:
-            self.client.prepare_password_login()
-        self.assertEqual(caught.exception.code, 'password_unavailable')
-        self.assertFalse(self.client.password_login_available)
+        prepared = self.client.prepare_password_login()
+        self.assertEqual(prepared['mode'], 'app')
+        self.assertIsNone(prepared['verification'])
         self.fresh.post.assert_not_called()
-        self.fresh.close.assert_called()
+
+    def test_sdk_app_login_supports_phone_accounts_and_real_rsa_format(self):
+        from cryptography.hazmat.primitives.asymmetric import rsa, padding
+        from cryptography.hazmat.primitives import serialization
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        pem = key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+        self.fresh.request.return_value = response({'success': True, 'result': {}})
+        self.fresh.post.side_effect = [response({'success': True, 'result': {'token': 'app-token', 'pbKey': pem}}),
+            response({'success': True, 'result': {'sid': 'app-session', 'uid': 'test-user'}})]
+        prepared = self.prepare()
+        with patch.object(self.client, 'save_session'):
+            self.client.password_login('+1 555 555 1234', 'test-password', '1', attempt_id=prepared['attemptId'])
+        call = self.fresh.post.call_args_list[1]
+        self.assertTrue(call.args[0].endswith('/api/private/phone/login'))
+        payload = call.kwargs['json']
+        self.assertEqual(payload['mobile'], '5555551234')
+        self.assertEqual(self.fresh.post.call_args_list[0].kwargs['json']['username'], '5555551234')
+        self.assertNotIn('email', payload)
+        self.assertEqual(payload['ifencrypt'], 1)
+        decrypted = key.decrypt(bytes.fromhex(payload['passwd']), padding.PKCS1v15()).decode()
+        self.assertEqual(decrypted, hashlib.md5(b'test-password').hexdigest())
 
     def test_no_silent_public_login_without_verification(self):
         with self.assertRaises(AuthError) as caught:

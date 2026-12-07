@@ -45,7 +45,7 @@ Signaling still uses Tuya. When you watch from this PC, video typically stays on
 
 ## What’s new in this fork (1.3.1)
 
-- **Email / password login** only when the regional portal enables account login. QR-only portals show a clear explanation instead of presenting an unsupported puzzle flow.
+- **Email / phone password login** uses the upstream IPC SDK token/RSA API when the native web portal is QR-only. Portals that enable public account login use their verification flow. QR sign-in remains available.
 - **Session maintenance** — validates and saves the session periodically, recovers supported password sessions, and clearly requests sign-in when Tuya requires a new browser verification.
 - **Prebuilt Docker images** on GHCR for `amd64` and `arm64`: `ghcr.io/wheemer/tuya-rtsp-bridge` — no local build needed
 - **Prebuilt Home Assistant add-on images** — installing / updating the add-on is a pull, not a long on-device Go build
@@ -164,7 +164,7 @@ Then open `http://<this-host>:8787`. Tags: `latest` (main), version tags when re
 4. In Smart Life / Tuya Smart: scan, then **confirm**
 5. Cameras appear with copy-paste HD URLs
 
-**Password sign-in is available only when enabled by the regional portal.** If the portal is QR-only, scan and confirm with Smart Life. For supported account-login portals, use the **Email** tab, choose the numeric calling code, and complete any required verification. **Auto-renew session** maintains supported saved sessions; it cannot bypass QR approval or verification after expiry. Credentials are stored only in your local data folder when renewal is selected.
+**Or use the Email tab:** enter the app-account email or phone number and choose the numeric calling code. A QR-only native web portal uses the separate upstream IPC SDK password API; no unsupported public-web puzzle is shown. **Auto-renew session** maintains supported saved sessions. If the provider requires verification or rejects the account, QR approval remains available. Credentials are stored only in the local data directory when renewal is selected.
 
 If the QR “does nothing”, wait — the app polls until you confirm. Wrong region = empty camera list; try the other EU/US cluster. If Windows shows a connection error once, wait a second and retry — the UI starts the local API automatically.
 

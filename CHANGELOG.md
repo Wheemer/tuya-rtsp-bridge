@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.15
+
+- Distinguish the QR-only web portal from the upstream IPC SDK app-account password API. Use the SDK token/RSA login for scan-only portals instead of the disabled public-web password endpoint.
+- Route phone accounts to phone/login and email accounts to email/login, matching the upstream SDK.
+
 ## 1.3.14
 
 - Read the portal’s actual loginConfig before offering password verification. QR-only portals reject unsupported password requests before any puzzle, show a localized explanation and select QR sign-in.
