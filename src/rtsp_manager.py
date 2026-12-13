@@ -37,16 +37,8 @@ class RtspManager:
                 self.log = self.log[-400:]
 
     def running(self) -> bool:
-        if self.proc is not None and self.proc.poll() is None:
-            return True
-        s = socket.socket()
-        s.settimeout(0.4)
-        try:
-            return s.connect_ex(("127.0.0.1", self.port)) == 0
-        except Exception:
-            return False
-        finally:
-            s.close()
+        # Other RTSP servers can own this port; only our process counts.
+        return self.proc is not None and self.proc.poll() is None
 
     def status(self) -> dict:
         return {
@@ -90,6 +82,12 @@ class RtspManager:
     def start(self, port: int = 8554) -> None:
         if self.running():
             return
+        with socket.socket() as probe:
+            probe.settimeout(0.4)
+            if probe.connect_ex(("127.0.0.1", port)) == 0:
+                message = f"RTSP port {port} is already in use by another process. Stop that listener or choose a different RTSP port."
+                self._log(message)
+                raise RuntimeError(message)
         exe = self.ensure_binary()
         self.port = port
         self._log(f"Starte RTSP auf Port {port} …")
