@@ -8,6 +8,21 @@ import (
 	"tuya-ipc-terminal/pkg/storage"
 )
 
+func TestStaleCleanupPreservesReplacementStream(t *testing.T) {
+	server := NewRTSPServer(0, nil)
+	old := &CameraStream{}
+	replacement := &CameraStream{}
+	server.streams["camera-hd"] = replacement
+	server.removeStream("camera-hd", old)
+	if server.streams["camera-hd"] != replacement {
+		t.Fatal("old cleanup deleted replacement stream")
+	}
+	server.removeStream("camera-hd", replacement)
+	if _, exists := server.streams["camera-hd"]; exists {
+		t.Fatal("matching cleanup did not remove stream")
+	}
+}
+
 func TestNewStreamCanEnterStartup(t *testing.T) {
 	server := NewRTSPServer(0, nil)
 	camera := &storage.CameraInfo{DeviceID: "test", DeviceName: "test"}
